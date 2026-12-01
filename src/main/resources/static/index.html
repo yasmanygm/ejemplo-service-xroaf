@@ -212,7 +212,7 @@
   <div class="header-inner">
     <div>
       <h1>Inscripciones</h1>
-      <p>Consola de pruebas de integración · servicio cliente Spring Boot</p>
+      <p>Consola de pruebas de integración · servicio cliente Spring Boot <span id="appVersion"></span></p>
     </div>
     <span class="pill" id="statusPill"><span class="dot"></span><span id="statusText">API: sin probar</span></span>
   </div>
@@ -231,6 +231,7 @@
     <div class="config-box" id="configBox" hidden>
       <h3>Configuración efectiva del servicio (parámetros del comando java)</h3>
       <div class="config-list">
+        <div class="config-row"><span class="op">Versión del servicio</span><code id="cfgVersion">—</code></div>
         <div class="config-row"><span class="op">URL base por defecto</span><code id="cfgBase">—</code></div>
         <div class="config-row"><span class="op">Registrar</span><span class="method post">POST</span><code id="cfgRegistrar">—</code></div>
         <div class="config-row"><span class="op">Obtener</span><span class="method get">GET</span><code id="cfgObtener">—</code></div>
@@ -394,6 +395,8 @@
     $('urlObtener').textContent = urlDe('obtener', id) || '…';
     $('urlStats').textContent = urlDe('stats') || '…';
     if (config) {
+      $('cfgVersion').textContent = config.version || '—';
+      $('appVersion').textContent = config.version ? 'v' + config.version : '';
       $('cfgBase').textContent = config.baseUrl;
       $('cfgRegistrar').textContent = urlDe('registrar');
       $('cfgObtener').textContent = urlDe('obtener');

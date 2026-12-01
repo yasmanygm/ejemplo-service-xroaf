@@ -184,6 +184,7 @@ class InscripcionIntegracionTest {
     void configExponeLosValoresPorDefecto() throws Exception {
         mockMvc.perform(get("/api/config"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value("1.1.0"))
                 .andExpect(jsonPath("$.baseUrl").value("http://172.24.36.4:8082"))
                 .andExpect(jsonPath("$.endpoints.registrar").value("/api/inscripciones/registrar"))
                 .andExpect(jsonPath("$.endpoints.obtener").value("/api/inscripciones/{id}"))

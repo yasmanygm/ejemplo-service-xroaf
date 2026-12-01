@@ -7,6 +7,8 @@ import cu.datys.inscripciones.cliente.dto.InscripcionResponse;
 import cu.datys.inscripciones.cliente.error.ApiNoDisponibleException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.info.BuildProperties;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.ResourceAccessException;
@@ -41,14 +43,18 @@ public class InscripcionApiClient {
 
     private final RestClient.Builder builder;
     private final ApiProperties properties;
+    private final String version;
     private final String rutaRegistrar;
     private final String rutaObtener;
     private final String rutaStats;
     private final String rutaHealth;
 
-    public InscripcionApiClient(RestClient.Builder builder, ApiProperties properties) {
+    public InscripcionApiClient(RestClient.Builder builder, ApiProperties properties,
+                                ObjectProvider<BuildProperties> buildProperties) {
         this.builder = builder;
         this.properties = properties;
+        this.version = resolverVersion(buildProperties);
+        log.info("Versión del servicio: {}", version);
         ApiProperties.Endpoints endpoints = properties.endpoints();
         this.rutaRegistrar = endpoints.registrar();
         this.rutaStats = endpoints.stats();
@@ -149,10 +155,30 @@ public class InscripcionApiClient {
      */
     public ConfiguracionRespuesta configuracion() {
         return new ConfiguracionRespuesta(
+                version,
                 properties.baseUrl(),
                 new ConfiguracionRespuesta.Endpoints(rutaRegistrar, rutaObtener, rutaStats, rutaHealth),
                 formato(properties.connectTimeout()),
                 formato(properties.readTimeout()));
+    }
+
+    /** Versión del servicio en ejecución. */
+    public String version() {
+        return version;
+    }
+
+    /**
+     * La versión sale de build-info.properties (generado desde build.gradle);
+     * si no está (ejecución desde clases sin empaquetar), del manifiesto del
+     * JAR, y en último caso queda como {@code dev}.
+     */
+    private static String resolverVersion(ObjectProvider<BuildProperties> buildProperties) {
+        BuildProperties info = buildProperties.getIfAvailable();
+        if (info != null && info.getVersion() != null) {
+            return info.getVersion();
+        }
+        String delManifiesto = InscripcionApiClient.class.getPackage().getImplementationVersion();
+        return delManifiesto != null ? delManifiesto : "dev";
     }
 
     /** Duración legible: 5s, 500ms… */

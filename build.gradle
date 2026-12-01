@@ -5,8 +5,16 @@ plugins {
 }
 
 group = 'cu.datys'
-version = '1.0.0'
+// Versión del servicio: el JAR se nombra con ella (inscripciones-cliente-<version>.jar)
+// y se ve en la consola web, en GET /api/config y en el log de arranque.
+// Cada cambio funcional sube la menor; cada corrección, el parche. Ver CHANGELOG.md.
+version = '1.1.0'
 description = 'Servicio cliente de la API de inscripciones, con consola web de pruebas'
+
+springBoot {
+    // Genera META-INF/build-info.properties: de ahí sale la versión en ejecución.
+    buildInfo()
+}
 
 java {
     sourceCompatibility = JavaVersion.VERSION_17

@@ -108,6 +108,7 @@ class InscripcionControllerTest {
     @Test
     void configDevuelveLaConfiguracionEfectiva() throws Exception {
         when(client.configuracion()).thenReturn(new ConfiguracionRespuesta(
+                "1.1.0",
                 "http://api.test:8082",
                 new ConfiguracionRespuesta.Endpoints("/api/v2/altas", "/api/v2/altas/{id}",
                         "/api/v2/estadisticas", "/api/v2/estado"),
@@ -115,6 +116,7 @@ class InscripcionControllerTest {
 
         mockMvc.perform(get("/api/config"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value("1.1.0"))
                 .andExpect(jsonPath("$.baseUrl").value("http://api.test:8082"))
                 .andExpect(jsonPath("$.endpoints.registrar").value("/api/v2/altas"))
                 .andExpect(jsonPath("$.endpoints.obtener").value("/api/v2/altas/{id}"))

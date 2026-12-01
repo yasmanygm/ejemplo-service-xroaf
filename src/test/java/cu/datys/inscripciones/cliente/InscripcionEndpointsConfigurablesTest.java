@@ -124,6 +124,7 @@ class InscripcionEndpointsConfigurablesTest {
     void configReflejaLasRutasConfiguradas() throws Exception {
         mockMvc.perform(get("/api/config"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value("1.1.0"))
                 .andExpect(jsonPath("$.endpoints.registrar").value("/api/v2/altas"))
                 .andExpect(jsonPath("$.endpoints.obtener").value("/api/v2/altas/{id}"))
                 .andExpect(jsonPath("$.endpoints.stats").value("/api/v2/estadisticas"))

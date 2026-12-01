@@ -60,7 +60,7 @@ recompilar y sin variables de entorno (las antiguas variables
 parámetros y sus valores por defecto, es:
 
 ```bash
-java -jar inscripciones-cliente-1.0.0.jar \
+java -jar inscripciones-cliente-1.1.0.jar \
   --server.port=8080 \
   --server.address=0.0.0.0 \
   --inscripciones.api.base-url=http://172.24.36.4:8082 \
@@ -93,7 +93,7 @@ le añade `/{id}` al final (por ejemplo, `/api/inscripciones` se convierte en
 Ejemplo: otra API, otras rutas y otro puerto:
 
 ```bash
-java -jar inscripciones-cliente-1.0.0.jar --server.port=9090 --inscripciones.api.base-url=http://10.0.0.5:9000 --inscripciones.api.endpoints.registrar=/api/v2/altas --inscripciones.api.endpoints.obtener=/api/v2/altas/{id} --inscripciones.api.endpoints.stats=/api/v2/estadisticas --inscripciones.api.endpoints.health=/api/v2/estado
+java -jar inscripciones-cliente-1.1.0.jar --server.port=9090 --inscripciones.api.base-url=http://10.0.0.5:9000 --inscripciones.api.endpoints.registrar=/api/v2/altas --inscripciones.api.endpoints.obtener=/api/v2/altas/{id} --inscripciones.api.endpoints.stats=/api/v2/estadisticas --inscripciones.api.endpoints.health=/api/v2/estado
 ```
 
 Al arrancar, el servicio registra en el log las rutas que quedó usando.
@@ -108,7 +108,7 @@ Requisitos: **JDK 17** o superior.
 
 ```bash
 # Con el JAR ya compilado (incluido en el paquete):
-java -jar inscripciones-cliente-1.0.0.jar
+java -jar inscripciones-cliente-1.1.0.jar
 
 # O compilando desde el código:
 ./gradlew bootRun
@@ -119,7 +119,7 @@ Luego abre <http://localhost:8080> en el navegador.
 Para apuntar a otra API por defecto al arrancar:
 
 ```bash
-java -jar inscripciones-cliente-1.0.0.jar --inscripciones.api.base-url=http://172.24.36.4:8082
+java -jar inscripciones-cliente-1.1.0.jar --inscripciones.api.base-url=http://172.24.36.4:8082
 ```
 
 ## Acceso desde otra máquina (no solo localhost)
@@ -133,7 +133,7 @@ queda limitado a la propia máquina:
 
 ```bash
 # Solo localhost
-java -jar inscripciones-cliente-1.0.0.jar --server.address=127.0.0.1
+java -jar inscripciones-cliente-1.1.0.jar --server.address=127.0.0.1
 ```
 
 Si con la IP no entra pero con localhost sí, casi siempre es el cortafuegos
@@ -154,6 +154,17 @@ sudo firewall-cmd --add-port=8080/tcp --permanent && sudo firewall-cmd --reload
 
 La IP de la máquina se ve con `ipconfig` en Windows o `hostname -I` en
 Linux.
+
+## Versionado
+
+La versión del servicio vive en `build.gradle` (`version`) y el JAR se
+nombra con ella: `inscripciones-cliente-<version>.jar`. La versión en
+ejecución se ve en la consola web (encabezado y panel de configuración
+efectiva), en `GET /api/config`, en el log de arranque (`Versión del
+servicio: …`) y en el manifiesto del JAR (`Implementation-Version`). Cada
+cambio funcional sube la versión menor (1.1.0, 1.2.0…) y cada corrección la
+de parche (1.1.1…); el detalle de cada versión está en
+[CHANGELOG.md](CHANGELOG.md).
 
 ## Probar con curl
 
@@ -190,5 +201,5 @@ src/main/resources/
 
 ```bash
 ./gradlew build        # compila, pasa las pruebas y genera el JAR
-# JAR resultante: build/libs/inscripciones-cliente-1.0.0.jar
+# JAR resultante: build/libs/inscripciones-cliente-1.1.0.jar
 ```

@@ -38,5 +38,8 @@ inscripciones:
       health: /api/health
 
 logging:
+  charset:
+    console: UTF-8
+    file: UTF-8
   level:
     cu.datys.inscripciones: INFO
