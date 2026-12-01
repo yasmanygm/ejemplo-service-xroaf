@@ -128,6 +128,39 @@ $env:SERVER_PORT=9090; java -jar inscripciones-cliente-1.0.0.jar
 set SERVER_PORT=9090 && java -jar inscripciones-cliente-1.0.0.jar
 ```
 
+## Acceso desde otra máquina (no solo localhost)
+
+Por defecto el servicio escucha en **todas las interfaces** (`0.0.0.0`), así
+que se puede abrir tanto con `http://localhost:8080` como con
+`http://IP_DE_LA_MAQUINA:8080` desde otro equipo de la red (el teléfono, por
+ejemplo, si está en la misma Wi-Fi). La dirección de escucha se cambia con
+`SERVER_ADDRESS` o con `--server.address=...`; con `127.0.0.1` el acceso
+queda limitado a la propia máquina:
+
+```bash
+# Solo localhost
+SERVER_ADDRESS=127.0.0.1 java -jar inscripciones-cliente-1.0.0.jar
+```
+
+Si con la IP no entra pero con localhost sí, casi siempre es el cortafuegos
+de la máquina donde corre el servicio. Hay que abrir el puerto:
+
+```powershell
+# Windows, PowerShell como administrador:
+netsh advfirewall firewall add rule name="Inscripciones 8080" dir=in action=allow protocol=TCP localport=8080
+```
+
+```bash
+# Linux con ufw:
+sudo ufw allow 8080/tcp
+
+# Linux con firewalld:
+sudo firewall-cmd --add-port=8080/tcp --permanent && sudo firewall-cmd --reload
+```
+
+La IP de la máquina se ve con `ipconfig` en Windows o `hostname -I` en
+Linux.
+
 3. Editando `server.port` en `src/main/resources/application.yml`.
 
 Con el puerto cambiado, la consola se abre en `http://localhost:9090`

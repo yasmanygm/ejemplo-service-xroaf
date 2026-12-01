@@ -3,6 +3,12 @@ server:
   # Configurable con la variable de entorno SERVER_PORT o con el
   # argumento --server.port=9090 al arrancar. Por defecto, 8080.
   port: ${SERVER_PORT:8080}
+  # Dirección de escucha. Por defecto 0.0.0.0: escucha en todas las
+  # interfaces, así se entra con http://localhost:8080 y también con
+  # http://IP_DE_LA_MAQUINA:8080 desde otra máquina de la red.
+  # Para limitar el acceso solo a la propia máquina, usar 127.0.0.1.
+  # Configurable con SERVER_ADDRESS o con --server.address=...
+  address: ${SERVER_ADDRESS:0.0.0.0}
 
 spring:
   application:
