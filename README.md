@@ -34,50 +34,58 @@ La URL destino se resuelve así, en este orden:
 1. Cabecera `X-Target-Api` de la petición (la que manda la consola web).
 2. Parámetro `target` en la URL (útil con curl).
 3. La configurada en `inscripciones.api.base-url`, que por defecto es
-   `http://172.24.36.4:8082` y se puede cambiar con la variable de entorno
-   `INSCRIPCIONES_API_URL`.
+   `http://172.24.36.4:8082` y se puede cambiar con el parámetro
+   `--inscripciones.api.base-url=...` del comando java.
 
 Los errores de la API (4xx/5xx) se devuelven tal cual, con su estado y su
 cuerpo, para ver la respuesta real de la integración. Si la API no responde,
 el servicio devuelve `502` con la URL destino y el detalle.
 
-## Endpoints configurables
+## Configuración por parámetros del comando java
 
-Cada ruta de la API que se integra se puede cambiar con una variable de
-entorno, sin recompilar. Por defecto se usan las rutas del OpenAPI:
+Toda la configuración se pasa como parámetros del comando `java`, sin
+recompilar y sin variables de entorno (las antiguas variables
+`INSCRIPCIONES_*` ya no tienen efecto). El comando completo, con todos los
+parámetros y sus valores por defecto, es:
 
-| Variable | Ruta por defecto | Operación |
+```bash
+java -jar inscripciones-cliente-1.0.0.jar \
+  --server.port=8080 \
+  --server.address=0.0.0.0 \
+  --inscripciones.api.base-url=http://172.24.36.4:8082 \
+  --inscripciones.api.endpoints.registrar=/api/inscripciones/registrar \
+  --inscripciones.api.endpoints.obtener="/api/inscripciones/{id}" \
+  --inscripciones.api.endpoints.stats=/api/inscripciones/stats \
+  --inscripciones.api.endpoints.health=/api/health
+```
+
+Solo hay que escribir los parámetros que se quieran cambiar; el resto toma
+su valor por defecto. En Windows el comando es el mismo (PowerShell y cmd
+aceptan la misma forma; basta escribirlo en una sola línea).
+
+| Parámetro | Valor por defecto | Qué controla |
 |---|---|---|
-| `INSCRIPCIONES_ENDPOINT_REGISTRAR` | `/api/inscripciones/registrar` | Registrar (POST) |
-| `INSCRIPCIONES_ENDPOINT_OBTENER` | `/api/inscripciones/{id}` | Obtener por id (GET) |
-| `INSCRIPCIONES_ENDPOINT_STATS` | `/api/inscripciones/stats` | Estadísticas (GET) |
-| `INSCRIPCIONES_ENDPOINT_HEALTH` | `/api/health` | Estado (GET) |
+| `--server.port` | `8080` | Puerto del servicio y de la consola web |
+| `--server.address` | `0.0.0.0` | Dirección de escucha (`127.0.0.1` = solo localhost) |
+| `--inscripciones.api.base-url` | `http://172.24.36.4:8082` | URL de la API a consumir |
+| `--inscripciones.api.endpoints.registrar` | `/api/inscripciones/registrar` | Ruta de registrar (POST) |
+| `--inscripciones.api.endpoints.obtener` | `/api/inscripciones/{id}` | Ruta de obtener por id (GET) |
+| `--inscripciones.api.endpoints.stats` | `/api/inscripciones/stats` | Ruta de estadísticas (GET) |
+| `--inscripciones.api.endpoints.health` | `/api/health` | Ruta de estado (GET) |
+| `--inscripciones.api.connect-timeout` | `5s` | Tiempo de espera de conexión |
+| `--inscripciones.api.read-timeout` | `15s` | Tiempo de espera de lectura |
 
 En la ruta de obtener, si el valor no trae el marcador `{id}`, el servicio
 le añade `/{id}` al final (por ejemplo, `/api/inscripciones` se convierte en
 `/api/inscripciones/{id}`).
 
-Ejemplo: integrar con una API que usa otras rutas:
+Ejemplo: otra API, otras rutas y otro puerto:
 
 ```bash
-INSCRIPCIONES_API_URL=http://172.24.36.4:8082 \
-INSCRIPCIONES_ENDPOINT_REGISTRAR=/api/v2/altas \
-INSCRIPCIONES_ENDPOINT_OBTENER=/api/v2/altas/{id} \
-INSCRIPCIONES_ENDPOINT_STATS=/api/v2/estadisticas \
-INSCRIPCIONES_ENDPOINT_HEALTH=/api/v2/estado \
-java -jar inscripciones-cliente-1.0.0.jar
+java -jar inscripciones-cliente-1.0.0.jar --server.port=9090 --inscripciones.api.base-url=http://10.0.0.5:9000 --inscripciones.api.endpoints.registrar=/api/v2/altas --inscripciones.api.endpoints.obtener=/api/v2/altas/{id} --inscripciones.api.endpoints.stats=/api/v2/estadisticas --inscripciones.api.endpoints.health=/api/v2/estado
 ```
 
-En Windows (PowerShell):
-
-```powershell
-$env:INSCRIPCIONES_ENDPOINT_REGISTRAR="/api/v2/altas"; java -jar inscripciones-cliente-1.0.0.jar
-```
-
-También se pueden pasar como argumentos al arrancar
-(`--inscripciones.api.endpoints.registrar=/api/v2/altas`) o editarlas en
-`application.yml` (`inscripciones.api.endpoints.*`). Al arrancar, el
-servicio registra en el log las rutas que quedó usando.
+Al arrancar, el servicio registra en el log las rutas que quedó usando.
 
 Las rutas propias de este servicio (`/api/inscripciones/...`, `/api/health`)
 no cambian: son las que llama la consola web. Lo configurable es a qué rutas
@@ -100,32 +108,7 @@ Luego abre <http://localhost:8080> en el navegador.
 Para apuntar a otra API por defecto al arrancar:
 
 ```bash
-INSCRIPCIONES_API_URL=http://172.24.36.4:8082 java -jar inscripciones-cliente-1.0.0.jar
-```
-
-## Puerto configurable
-
-El servicio escucha en el puerto **8080** por defecto, y la consola web se
-sirve en ese mismo puerto. Se puede cambiar de tres formas (en este orden de
-prioridad):
-
-```bash
-# 1. Argumento al arrancar (manda sobre todo lo demás)
-java -jar inscripciones-cliente-1.0.0.jar --server.port=9090
-
-# 2. Variable de entorno SERVER_PORT
-SERVER_PORT=9090 java -jar inscripciones-cliente-1.0.0.jar
-```
-
-En Windows (PowerShell):
-
-```powershell
-$env:SERVER_PORT=9090; java -jar inscripciones-cliente-1.0.0.jar
-```
-
-```bat
-:: En cmd:
-set SERVER_PORT=9090 && java -jar inscripciones-cliente-1.0.0.jar
+java -jar inscripciones-cliente-1.0.0.jar --inscripciones.api.base-url=http://172.24.36.4:8082
 ```
 
 ## Acceso desde otra máquina (no solo localhost)
@@ -134,12 +117,12 @@ Por defecto el servicio escucha en **todas las interfaces** (`0.0.0.0`), así
 que se puede abrir tanto con `http://localhost:8080` como con
 `http://IP_DE_LA_MAQUINA:8080` desde otro equipo de la red (el teléfono, por
 ejemplo, si está en la misma Wi-Fi). La dirección de escucha se cambia con
-`SERVER_ADDRESS` o con `--server.address=...`; con `127.0.0.1` el acceso
+el parámetro `--server.address=...`; con `127.0.0.1` el acceso
 queda limitado a la propia máquina:
 
 ```bash
 # Solo localhost
-SERVER_ADDRESS=127.0.0.1 java -jar inscripciones-cliente-1.0.0.jar
+java -jar inscripciones-cliente-1.0.0.jar --server.address=127.0.0.1
 ```
 
 Si con la IP no entra pero con localhost sí, casi siempre es el cortafuegos
@@ -160,11 +143,6 @@ sudo firewall-cmd --add-port=8080/tcp --permanent && sudo firewall-cmd --reload
 
 La IP de la máquina se ve con `ipconfig` en Windows o `hostname -I` en
 Linux.
-
-3. Editando `server.port` en `src/main/resources/application.yml`.
-
-Con el puerto cambiado, la consola se abre en `http://localhost:9090`
-(o el puerto elegido).
 
 ## Probar con curl
 
