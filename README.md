@@ -1,0 +1,102 @@
+# Inscripciones — servicio cliente + consola de pruebas
+
+Servicio **Spring Boot** que consume la API de inscripciones y sirve una
+**consola web de pruebas** para visualizar que la integración funciona.
+
+La consola recibe la **URL del servicio (API) como parámetro**: tiene un campo
+con la URL destino que se puede cambiar en la propia web para probar otro
+ambiente sin reiniciar nada.
+
+## Qué hace
+
+El servicio expone los mismos endpoints de la API y actúa como cliente HTTP
+de la API real:
+
+| Método | Ruta | Qué hace |
+|---|---|---|
+| POST | `/api/inscripciones/registrar` | Registra una inscripción (responde 201) |
+| GET | `/api/inscripciones/{id}` | Obtiene una inscripción por su ID |
+| GET | `/api/inscripciones/stats` | Estadísticas de la API |
+| GET | `/api/health` | Estado de la API |
+
+La consola web está en la raíz (`/`) e incluye:
+
+- Campo con la **URL de la API** (parámetro) y botón **Probar conexión**.
+- Formulario de registro con los datos del **padre**, la **madre** y el
+  **nacido**, botón de datos de ejemplo y vista previa del JSON que se enviará.
+- Consulta por ID y estadísticas.
+- Visor de la respuesta: estado HTTP, tiempo y JSON con formato.
+
+## A qué API se conecta
+
+La URL destino se resuelve así, en este orden:
+
+1. Cabecera `X-Target-Api` de la petición (la que manda la consola web).
+2. Parámetro `target` en la URL (útil con curl).
+3. La configurada en `inscripciones.api.base-url`, que por defecto es
+   `http://172.24.36.4:8082` y se puede cambiar con la variable de entorno
+   `INSCRIPCIONES_API_URL`.
+
+Los errores de la API (4xx/5xx) se devuelven tal cual, con su estado y su
+cuerpo, para ver la respuesta real de la integración. Si la API no responde,
+el servicio devuelve `502` con la URL destino y el detalle.
+
+## Ejecutar
+
+Requisitos: **JDK 17** o superior.
+
+```bash
+# Con el JAR ya compilado (incluido en el paquete):
+java -jar inscripciones-cliente-1.0.0.jar
+
+# O compilando desde el código:
+./gradlew bootRun
+```
+
+Luego abre <http://localhost:8080> en el navegador.
+
+Para apuntar a otra API por defecto al arrancar:
+
+```bash
+INSCRIPCIONES_API_URL=http://172.24.36.4:8082 java -jar inscripciones-cliente-1.0.0.jar
+```
+
+El puerto del servicio se cambia con `SERVER_PORT` (por defecto `8080`).
+
+## Probar con curl
+
+```bash
+# Health contra la API configurada por defecto
+curl http://localhost:8080/api/health
+
+# Health contra otra API (parámetro target)
+curl "http://localhost:8080/api/health?target=http://172.24.36.4:8082"
+
+# Registrar (cabecera X-Target-Api)
+curl -X POST http://localhost:8080/api/inscripciones/registrar \
+  -H "Content-Type: application/json" \
+  -H "X-Target-Api: http://172.24.36.4:8082" \
+  -d @ejemplo.json
+```
+
+## Estructura
+
+```
+src/main/java/cu/datys/inscripciones/cliente/
+├── InscripcionesClienteApplication.java   # arranque
+├── config/                                # URL destino y RestClient
+├── client/InscripcionApiClient.java       # cliente HTTP de la API
+├── controller/InscripcionController.java  # endpoints espejo de la API
+├── dto/                                   # PersonaDto, NacidoRequest, ...
+└── error/                                 # paso de errores de la API
+src/main/resources/
+├── application.yml                        # configuración
+└── static/index.html                      # consola web de pruebas
+```
+
+## Compilar
+
+```bash
+./gradlew build        # compila, pasa las pruebas y genera el JAR
+# JAR resultante: build/libs/inscripciones-cliente-1.0.0.jar
+```

@@ -1,0 +1,19 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: inscripciones-cliente
+
+# URL por defecto de la API de inscripciones que consume este servicio.
+# Puede cambiarse con la variable de entorno INSCRIPCIONES_API_URL, y la
+# consola web puede sobrescribirla en cada petición (cabecera X-Target-Api).
+inscripciones:
+  api:
+    base-url: ${INSCRIPCIONES_API_URL:http://172.24.36.4:8082}
+    connect-timeout: 5s
+    read-timeout: 15s
+
+logging:
+  level:
+    cu.datys.inscripciones: INFO

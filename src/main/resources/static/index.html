@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Inscripciones · Consola de pruebas de integración</title>
+<style>
+  :root {
+    --bg: #eef2f7;
+    --card: #ffffff;
+    --ink: #16213a;
+    --muted: #5b6b82;
+    --border: #dbe3ee;
+    --accent: #2563eb;
+    --accent-dark: #1d4ed8;
+    --teal: #0f766e;
+    --ok: #16a34a;
+    --err: #dc2626;
+    --warn: #d97706;
+    --code-bg: #0f172a;
+    --radius: 14px;
+    --shadow: 0 1px 3px rgba(15, 23, 42, .08), 0 8px 24px rgba(15, 23, 42, .05);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+  }
+  header {
+    background: linear-gradient(120deg, #1e3a8a 0%, #1d4ed8 45%, #0f766e 100%);
+    color: #fff;
+    padding: 22px 20px 18px;
+  }
+  .header-inner {
+    max-width: 1180px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  header h1 { margin: 0; font-size: 1.55rem; letter-spacing: .2px; }
+  header p { margin: 4px 0 0; opacity: .85; font-size: .95rem; }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255, 255, 255, .14);
+    border: 1px solid rgba(255, 255, 255, .35);
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: .88rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .pill .dot { width: 10px; height: 10px; border-radius: 50%; background: #fbbf24; }
+  .pill.ok .dot { background: #4ade80; }
+  .pill.err .dot { background: #f87171; }
+  main { max-width: 1180px; margin: 20px auto 40px; padding: 0 16px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 18px;
+    margin-bottom: 16px;
+  }
+  .card h2 { margin: 0 0 6px; font-size: 1.05rem; }
+  .hint { color: var(--muted); font-size: .88rem; margin: 0 0 12px; }
+  .url-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .url-row input[type="text"] { flex: 1 1 340px; font-family: Consolas, "Courier New", monospace; }
+  input, select {
+    width: 100%;
+    padding: 9px 11px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    font-size: .95rem;
+    background: #fbfcfe;
+    color: var(--ink);
+  }
+  input:focus, select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .18);
+    background: #fff;
+  }
+  button {
+    border: none;
+    border-radius: 9px;
+    padding: 10px 16px;
+    font-size: .93rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .15s ease, transform .05s ease;
+  }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: .55; cursor: wait; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent-dark); }
+  .btn-teal { background: var(--teal); color: #fff; }
+  .btn-teal:hover { background: #0b5f58; }
+  .btn-ghost { background: #eef2f7; color: var(--ink); border: 1px solid var(--border); }
+  .btn-ghost:hover { background: #e2e8f0; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tab-btn {
+    background: #e8eef6;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    padding: 9px 16px;
+  }
+  .tab-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 14px;
+  }
+  fieldset {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    margin: 0;
+    background: #fbfcfe;
+  }
+  legend { font-weight: 700; padding: 0 6px; color: var(--accent-dark); }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .fields label { display: flex; flex-direction: column; gap: 4px; font-size: .82rem; font-weight: 600; color: var(--muted); }
+  .fields .wide { grid-column: 1 / -1; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+  .consulta-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+  .consulta-row label { display: flex; flex-direction: column; gap: 4px; font-size: .82rem; font-weight: 600; color: var(--muted); flex: 0 1 220px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 12px; }
+  .tile {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    background: linear-gradient(160deg, #ffffff, #f2f7ff);
+  }
+  .tile .tile-key { font-size: .8rem; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .4px; }
+  .tile .tile-value { font-size: 1.5rem; font-weight: 800; margin-top: 4px; }
+  .tile .tile-sub { font-size: .85rem; color: var(--muted); margin-top: 2px; word-break: break-word; }
+  .resp-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .resp-head .req { font-family: Consolas, "Courier New", monospace; font-weight: 700; font-size: .92rem; }
+  .chip {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: .8rem;
+    font-weight: 700;
+    color: #fff;
+    background: #64748b;
+  }
+  .chip.ok { background: var(--ok); }
+  .chip.warn { background: var(--warn); }
+  .chip.err { background: var(--err); }
+  .resp-time { color: var(--muted); font-size: .85rem; }
+  .spacer { flex: 1; }
+  pre.json {
+    background: var(--code-bg);
+    color: #e2e8f0;
+    border-radius: 12px;
+    padding: 16px;
+    overflow: auto;
+    max-height: 420px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: .86rem;
+    line-height: 1.5;
+    margin: 0;
+  }
+  .tok-key { color: #7dd3fc; }
+  .tok-str { color: #86efac; }
+  .tok-num { color: #fbbf24; }
+  .tok-bool { color: #f472b6; }
+  .tok-null { color: #94a3b8; }
+  .result-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 12px; }
+  .result-item {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+    background: #f8fbff;
+  }
+  .result-item span { display: block; font-size: .78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; margin-bottom: 4px; }
+  .result-item strong { font-size: 1.05rem; word-break: break-word; }
+  .estado-chip { background: var(--ok); }
+  details.payload { margin-top: 14px; }
+  details.payload summary { cursor: pointer; font-weight: 700; color: var(--accent-dark); font-size: .9rem; }
+  details.payload pre { margin-top: 10px; max-height: 300px; }
+  footer { max-width: 1180px; margin: 0 auto 28px; padding: 0 16px; color: var(--muted); font-size: .85rem; }
+  @media (max-width: 640px) {
+    .fields { grid-template-columns: 1fr; }
+    header h1 { font-size: 1.25rem; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-inner">
+    <div>
+      <h1>Inscripciones</h1>
+      <p>Consola de pruebas de integración · servicio cliente Spring Boot</p>
+    </div>
+    <span class="pill" id="statusPill"><span class="dot"></span><span id="statusText">API: sin probar</span></span>
+  </div>
+</header>
+
+<main>
+  <section class="card">
+    <h2>URL del servicio (API)</h2>
+    <p class="hint">Este es el parámetro que decide a qué API se conecta el servicio. Cámbialo para probar otro ambiente (desarrollo, producción u otra instancia) sin reiniciar nada: la URL viaja en la cabecera <code>X-Target-Api</code> de cada petición.</p>
+    <div class="url-row">
+      <input type="text" id="apiUrl" value="http://172.24.36.4:8082" spellcheck="false" autocomplete="off">
+      <button class="btn-teal" id="btnHealth">Probar conexión</button>
+      <button class="btn-ghost" id="btnResetUrl">Restablecer</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="registrar">Registrar inscripción</button>
+      <button class="tab-btn" data-tab="consultar">Consultar por ID</button>
+      <button class="tab-btn" data-tab="stats">Estadísticas</button>
+    </div>
+
+    <div class="panel active" id="panel-registrar">
+      <form id="formRegistro">
+        <div class="form-grid">
+          <fieldset>
+            <legend>Padre</legend>
+            <div class="fields">
+              <label>CI <input id="p_ci" placeholder="85031234567"></label>
+              <label>Nombre <input id="p_nombre"></label>
+              <label>Primer apellido <input id="p_apellido1"></label>
+              <label>Segundo apellido <input id="p_apellido2"></label>
+              <label>Sexo
+                <select id="p_sexo"><option value="">—</option><option value="M">M — Masculino</option><option value="F">F — Femenino</option></select>
+              </label>
+              <label>Fecha de nacimiento <input id="p_fechaNacimiento" type="date"></label>
+              <label>Color de pelo <input id="p_colorPelo"></label>
+              <label>Color de piel <input id="p_colorPiel"></label>
+              <label>Provincia <input id="p_provincia"></label>
+              <label>Municipio <input id="p_municipio"></label>
+              <label>Núcleo (ID) <input id="p_nucleoId"></label>
+              <label class="wide">Dirección <input id="p_direccion"></label>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Madre</legend>
+            <div class="fields">
+              <label>CI <input id="m_ci" placeholder="90072567890"></label>
+              <label>Nombre <input id="m_nombre"></label>
+              <label>Primer apellido <input id="m_apellido1"></label>
+              <label>Segundo apellido <input id="m_apellido2"></label>
+              <label>Sexo
+                <select id="m_sexo"><option value="">—</option><option value="M">M — Masculino</option><option value="F">F — Femenino</option></select>
+              </label>
+              <label>Fecha de nacimiento <input id="m_fechaNacimiento" type="date"></label>
+              <label>Color de pelo <input id="m_colorPelo"></label>
+              <label>Color de piel <input id="m_colorPiel"></label>
+              <label>Provincia <input id="m_provincia"></label>
+              <label>Municipio <input id="m_municipio"></label>
+              <label>Núcleo (ID) <input id="m_nucleoId"></label>
+              <label class="wide">Dirección <input id="m_direccion"></label>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Nacido</legend>
+            <div class="fields">
+              <label>Nombre <input id="n_nombre"></label>
+              <label>Sexo
+                <select id="n_sexo"><option value="">—</option><option value="M">M — Masculino</option><option value="F">F — Femenino</option></select>
+              </label>
+              <label>Primer apellido <input id="n_apellido1"></label>
+              <label>Segundo apellido <input id="n_apellido2"></label>
+              <label>Fecha de nacimiento <input id="n_fechaNacimiento" type="date"></label>
+              <label>Hora de nacimiento <input id="n_horaNacimiento" type="time" step="1"></label>
+              <label>Color de pelo <input id="n_colorPelo"></label>
+              <label>Color de piel <input id="n_colorPiel"></label>
+              <label>Provincia <input id="n_provincia"></label>
+              <label>Municipio <input id="n_municipio"></label>
+              <label>Secuencial <input id="n_secuencial" type="number" min="0"></label>
+              <label>Peso al nacer (g) <input id="n_pesoNacer" type="number" min="0"></label>
+              <label>Semanas de gestación <input id="n_semanasGestacion" type="number" min="0"></label>
+              <label>Tipo de embarazo
+                <select id="n_tipoEmbarazo"><option value="">—</option><option>Simple</option><option>Gemelar</option><option>Múltiple</option></select>
+              </label>
+              <label>Número de mellizo <input id="n_numeroMellizo" type="number" min="0"></label>
+              <label>Asistido por <input id="n_asistidoPor"></label>
+              <label class="wide">Dirección <input id="n_direccion"></label>
+            </div>
+          </fieldset>
+        </div>
+
+        <div class="actions">
+          <button type="submit" class="btn-primary" id="btnRegistrar">Registrar inscripción</button>
+          <button type="button" class="btn-ghost" id="btnEjemplo">Cargar datos de ejemplo</button>
+          <button type="button" class="btn-ghost" id="btnLimpiar">Limpiar</button>
+        </div>
+
+        <details class="payload">
+          <summary>JSON que se enviará a la API</summary>
+          <pre class="json" id="payloadPreview">{}</pre>
+        </details>
+      </form>
+    </div>
+
+    <div class="panel" id="panel-consultar">
+      <div class="consulta-row">
+        <label>ID de la inscripción <input id="consultaId" type="number" min="1" placeholder="1"></label>
+        <button class="btn-primary" id="btnConsultar">Consultar</button>
+      </div>
+      <p class="hint" style="margin-top:10px">Consulta <code>GET /api/inscripciones/{id}</code> en la API destino.</p>
+    </div>
+
+    <div class="panel" id="panel-stats">
+      <button class="btn-primary" id="btnStats">Obtener estadísticas</button>
+      <div class="tiles" id="statsTiles"></div>
+    </div>
+  </section>
+
+  <section class="card" id="responseCard" hidden>
+    <div class="resp-head">
+      <span class="req" id="respReq">—</span>
+      <span class="chip" id="respStatus">—</span>
+      <span class="resp-time" id="respTime"></span>
+      <span class="spacer"></span>
+      <button class="btn-ghost" id="btnCopy">Copiar JSON</button>
+    </div>
+    <div id="resultCard" hidden></div>
+    <pre class="json" id="respJson">{}</pre>
+  </section>
+</main>
+
+<footer>
+  Servicio cliente Spring Boot · la URL destino viaja en la cabecera <code>X-Target-Api</code>; sin ella se usa la configurada en el servicio (<code>INSCRIPCIONES_API_URL</code>).
+</footer>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const DEFAULT_URL = 'http://172.24.36.4:8082';
+  const STORAGE_KEY = 'inscripciones.apiUrl';
+  let lastJsonText = '';
+
+  // ---------- URL del servicio (parámetro) ----------
+  function loadUrl() {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) $('apiUrl').value = saved;
+  }
+  function saveUrl() {
+    localStorage.setItem(STORAGE_KEY, $('apiUrl').value.trim());
+  }
+  function setStatus(state, text) {
+    const pill = $('statusPill');
+    pill.classList.remove('ok', 'err');
+    if (state) pill.classList.add(state);
+    $('statusText').textContent = text;
+  }
+  $('apiUrl').addEventListener('change', () => { saveUrl(); setStatus('', 'API: sin probar'); });
+  $('btnResetUrl').addEventListener('click', () => {
+    $('apiUrl').value = DEFAULT_URL;
+    saveUrl();
+    setStatus('', 'API: sin probar');
+  });
+
+  // ---------- Pestañas ----------
+  document.querySelectorAll('.tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === 'panel-' + btn.dataset.tab));
+    });
+  });
+
+  // ---------- Llamadas al servicio cliente ----------
+  function setLoading(loading) {
+    ['btnHealth', 'btnRegistrar', 'btnConsultar', 'btnStats'].forEach((id) => { $(id).disabled = loading; });
+  }
+
+  async function callApi(method, path, body) {
+    const target = $('apiUrl').value.trim();
+    saveUrl();
+    const t0 = performance.now();
+    setLoading(true);
+    try {
+      const res = await fetch(path, {
+        method,
+        headers: Object.assign(
+          { 'X-Target-Api': target },
+          body ? { 'Content-Type': 'application/json' } : {}
+        ),
+        body: body ? JSON.stringify(body) : undefined
+      });
+      const ms = Math.round(performance.now() - t0);
+      const text = await res.text();
+      let json = null;
+      try { json = JSON.parse(text); } catch (e) { /* respuesta no JSON */ }
+      renderResponse(method, path, res.status, ms, json, text);
+      return { status: res.status, json };
+    } catch (err) {
+      const ms = Math.round(performance.now() - t0);
+      renderResponse(method, path, 0, ms,
+        { error: 'No se pudo contactar con el servicio cliente', detail: String(err) }, '');
+      return { status: 0, json: null };
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function renderResponse(method, path, status, ms, json, rawText) {
+    $('responseCard').hidden = false;
+    $('respReq').textContent = method + ' ' + path;
+    const chip = $('respStatus');
+    chip.textContent = status === 0 ? 'SIN RESPUESTA' : 'HTTP ' + status;
+    chip.className = 'chip ' + (status >= 200 && status < 300 ? 'ok' : status >= 400 && status < 500 ? 'warn' : 'err');
+    $('respTime').textContent = ms + ' ms';
+    lastJsonText = json ? JSON.stringify(json, null, 2) : (rawText || '');
+    $('respJson').innerHTML = json ? highlightJson(json) : escapeHtml(rawText || '(sin cuerpo)');
+    renderResultCard(json);
+    $('responseCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function renderResultCard(json) {
+    const card = $('resultCard');
+    if (!json || typeof json !== 'object' || !('ciNacido' in json)) {
+      card.hidden = true;
+      card.innerHTML = '';
+      return;
+    }
+    const estado = String(json.estado ?? '—');
+    const estadoChip = /REGISTRAD/i.test(estado) ? 'chip ok' : 'chip warn';
+    const items = [
+      ['ID', json.id],
+      ['CI del nacido', json.ciNacido],
+      ['Tomo', json.tomo],
+      ['Folio', json.folio],
+      ['Registro civil', json.registroCivil],
+      ['Estado de notificación', json.estadoNotificacion]
+    ];
+    card.innerHTML = '<div class="result-grid">'
+      + items.map(([k, v]) => '<div class="result-item"><span>' + k + '</span><strong>' + escapeHtml(v ?? '—') + '</strong></div>').join('')
+      + '<div class="result-item"><span>Estado</span><span class="' + estadoChip + '">' + escapeHtml(estado) + '</span></div>'
+      + '</div>';
+    card.hidden = false;
+  }
+
+  $('btnCopy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(lastJsonText);
+      $('btnCopy').textContent = '¡Copiado!';
+      setTimeout(() => { $('btnCopy').textContent = 'Copiar JSON'; }, 1500);
+    } catch (e) { /* portapapeles no disponible */ }
+  });
+
+  // ---------- Health ----------
+  $('btnHealth').addEventListener('click', async () => {
+    setStatus('', 'API: probando…');
+    const r = await callApi('GET', '/api/health');
+    if (r.status >= 200 && r.status < 300) setStatus('ok', 'API: operativa');
+    else setStatus('err', 'API: sin respuesta');
+  });
+
+  // ---------- Registro ----------
+  function persona(prefix) {
+    const fields = ['ci', 'nombre', 'apellido1', 'apellido2', 'sexo', 'fechaNacimiento',
+      'colorPelo', 'colorPiel', 'provincia', 'municipio', 'nucleoId', 'direccion'];
+    const p = {};
+    for (const f of fields) {
+      const v = $(prefix + '_' + f).value.trim();
+      if (v) p[f] = v;
+    }
+    return p;
+  }
+
+  function nacido() {
+    const v = (name) => $('n_' + name).value.trim();
+    const n = {};
+    const strFields = ['nombre', 'apellido1', 'apellido2', 'sexo', 'fechaNacimiento',
+      'colorPelo', 'colorPiel', 'provincia', 'municipio', 'tipoEmbarazo', 'asistidoPor', 'direccion'];
+    for (const f of strFields) { const val = v(f); if (val) n[f] = val; }
+    const intFields = ['secuencial', 'pesoNacer', 'semanasGestacion', 'numeroMellizo'];
+    for (const f of intFields) { const val = v(f); if (val !== '') n[f] = parseInt(val, 10); }
+    const hora = v('horaNacimiento');
+    if (hora) {
+      const parts = hora.split(':').map((x) => parseInt(x, 10) || 0);
+      n.horaNacimiento = { hour: parts[0] || 0, minute: parts[1] || 0, second: parts[2] || 0, nano: 0 };
+    }
+    return n;
+  }
+
+  function buildRequest() {
+    const padre = persona('p');
+    const madre = persona('m');
+    const req = { padre, madre, nacido: nacido() };
+    if (padre.ci) req.ciPadre = padre.ci;
+    if (madre.ci) req.ciMadre = madre.ci;
+    // Orden del contrato: ciPadre, ciMadre, padre, madre, nacido
+    const ordered = {};
+    if (req.ciPadre) ordered.ciPadre = req.ciPadre;
+    if (req.ciMadre) ordered.ciMadre = req.ciMadre;
+    ordered.padre = req.padre;
+    ordered.madre = req.madre;
+    ordered.nacido = req.nacido;
+    return ordered;
+  }
+
+  function refreshPreview() {
+    $('payloadPreview').innerHTML = highlightJson(buildRequest());
+  }
+  $('formRegistro').addEventListener('input', refreshPreview);
+
+  $('formRegistro').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const r = await callApi('POST', '/api/inscripciones/registrar', buildRequest());
+    if (r.status === 201 && r.json && r.json.id != null) {
+      $('consultaId').value = r.json.id;
+    }
+  });
+
+  $('btnLimpiar').addEventListener('click', () => {
+    $('formRegistro').reset();
+    refreshPreview();
+  });
+
+  $('btnEjemplo').addEventListener('click', () => {
+    const hoy = new Date().toISOString().slice(0, 10);
+    const datos = {
+      p_ci: '85031234567', p_nombre: 'Juan', p_apellido1: 'Pérez', p_apellido2: 'García',
+      p_sexo: 'M', p_fechaNacimiento: '1985-03-12', p_colorPelo: 'Negro', p_colorPiel: 'Blanca',
+      p_provincia: 'La Habana', p_municipio: 'Plaza de la Revolución', p_nucleoId: '12345',
+      p_direccion: 'Calle 23 #456',
+      m_ci: '90072567890', m_nombre: 'María', m_apellido1: 'Rodríguez', m_apellido2: 'López',
+      m_sexo: 'F', m_fechaNacimiento: '1990-07-25', m_colorPelo: 'Castaño', m_colorPiel: 'Mestiza',
+      m_provincia: 'La Habana', m_municipio: 'Plaza de la Revolución', m_nucleoId: '12345',
+      m_direccion: 'Calle 23 #456',
+      n_nombre: 'Carlos', n_apellido1: 'Pérez', n_apellido2: 'Rodríguez', n_sexo: 'M',
+      n_fechaNacimiento: hoy, n_horaNacimiento: '08:30:00', n_colorPelo: 'Negro', n_colorPiel: 'Blanca',
+      n_provincia: 'La Habana', n_municipio: 'Plaza de la Revolución', n_secuencial: '1',
+      n_pesoNacer: '3200', n_semanasGestacion: '39', n_tipoEmbarazo: 'Simple',
+      n_numeroMellizo: '0', n_asistidoPor: 'Dr. Martínez', n_direccion: 'Calle 23 #456'
+    };
+    for (const [id, value] of Object.entries(datos)) $(id).value = value;
+    refreshPreview();
+  });
+
+  // ---------- Consulta ----------
+  $('btnConsultar').addEventListener('click', async () => {
+    const id = $('consultaId').value.trim();
+    if (!id) { $('consultaId').focus(); return; }
+    await callApi('GET', '/api/inscripciones/' + encodeURIComponent(id));
+  });
+  $('consultaId').addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') $('btnConsultar').click();
+  });
+
+  // ---------- Estadísticas ----------
+  $('btnStats').addEventListener('click', async () => {
+    const r = await callApi('GET', '/api/inscripciones/stats');
+    renderStats(r.json);
+  });
+
+  function renderStats(json) {
+    const box = $('statsTiles');
+    box.innerHTML = '';
+    if (!json || typeof json !== 'object') return;
+    for (const [key, value] of Object.entries(json)) {
+      const tile = document.createElement('div');
+      tile.className = 'tile';
+      if (value && typeof value === 'object') {
+        const entries = Object.entries(value);
+        const numeric = entries.find(([, v]) => typeof v === 'number');
+        tile.innerHTML = '<div class="tile-key">' + escapeHtml(key) + '</div>'
+          + '<div class="tile-value">' + escapeHtml(numeric ? numeric[1] : entries.length) + '</div>'
+          + '<div class="tile-sub">' + escapeHtml(entries.map(([k, v]) => k + ': ' + v).join(' · ')) + '</div>';
+      } else {
+        tile.innerHTML = '<div class="tile-key">' + escapeHtml(key) + '</div>'
+          + '<div class="tile-value">' + escapeHtml(value) + '</div>';
+      }
+      box.appendChild(tile);
+    }
+  }
+
+  // ---------- Utilidades ----------
+  function escapeHtml(value) {
+    return String(value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function highlightJson(obj) {
+    const text = JSON.stringify(obj, null, 2);
+    return escapeHtml(text).replace(
+      /("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g,
+      (m) => {
+        let cls = 'num';
+        if (m.startsWith('"')) cls = m.trimEnd().endsWith(':') ? 'key' : 'str';
+        else if (m === 'true' || m === 'false') cls = 'bool';
+        else if (m === 'null') cls = 'null';
+        return '<span class="tok-' + cls + '">' + m + '</span>';
+      }
+    );
+  }
+
+  loadUrl();
+  refreshPreview();
+</script>
+</body>
+</html>

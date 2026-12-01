@@ -1,0 +1,93 @@
+package cu.datys.inscripciones.cliente.controller;
+
+import cu.datys.inscripciones.cliente.client.InscripcionApiClient;
+import cu.datys.inscripciones.cliente.dto.InscripcionResponse;
+import cu.datys.inscripciones.cliente.error.ApiNoDisponibleException;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.client.RestClientResponseException;
+
+import java.net.ConnectException;
+import java.nio.charset.StandardCharsets;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(InscripcionController.class)
+class InscripcionControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockBean
+    private InscripcionApiClient client;
+
+    @Test
+    void registrarDevuelve201YPasaLaUrlDestinoDeLaCabecera() throws Exception {
+        when(client.registrar(eq("http://api.test:8082"), any()))
+                .thenReturn(new InscripcionResponse(1L, "26120112345", 12, 34,
+                        "Plaza de la Revolución", "REGISTRADA", "PENDIENTE"));
+
+        mockMvc.perform(post("/api/inscripciones/registrar")
+                        .header(InscripcionController.TARGET_HEADER, "http://api.test:8082")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"ciPadre":"85031234567","ciMadre":"90072567890",
+                                 "padre":{"ci":"85031234567"},"madre":{"ci":"90072567890"},
+                                 "nacido":{"nombre":"Carlos"}}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.ciNacido").value("26120112345"))
+                .andExpect(jsonPath("$.estado").value("REGISTRADA"));
+
+        verify(client).registrar(eq("http://api.test:8082"), any());
+    }
+
+    @Test
+    void obtenerDevuelveLaInscripcion() throws Exception {
+        when(client.obtener(any(), eq(7L)))
+                .thenReturn(new InscripcionResponse(7L, "26120112345", 3, 9,
+                        "Plaza de la Revolución", "REGISTRADA", "NOTIFICADA"));
+
+        mockMvc.perform(get("/api/inscripciones/7"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(7))
+                .andExpect(jsonPath("$.tomo").value(3));
+    }
+
+    @Test
+    void elErrorDeLaApiSePropagaConSuEstadoYCuerpo() throws Exception {
+        byte[] body = "{\"error\":\"Inscripción no encontrada\"}".getBytes(StandardCharsets.UTF_8);
+        when(client.obtener(any(), eq(99L)))
+                .thenThrow(new RestClientResponseException("404 Not Found", HttpStatus.NOT_FOUND,
+                        "Not Found", HttpHeaders.EMPTY, body, StandardCharsets.UTF_8));
+
+        mockMvc.perform(get("/api/inscripciones/99"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value("Inscripción no encontrada"));
+    }
+
+    @Test
+    void apiInalcanzableDevuelve502() throws Exception {
+        when(client.health(any()))
+                .thenThrow(new ApiNoDisponibleException("http://api.test:8082",
+                        new ConnectException("Connection refused")));
+
+        mockMvc.perform(get("/api/health"))
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.target").value("http://api.test:8082"));
+    }
+}
