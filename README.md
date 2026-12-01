@@ -41,6 +41,48 @@ Los errores de la API (4xx/5xx) se devuelven tal cual, con su estado y su
 cuerpo, para ver la respuesta real de la integración. Si la API no responde,
 el servicio devuelve `502` con la URL destino y el detalle.
 
+## Endpoints configurables
+
+Cada ruta de la API que se integra se puede cambiar con una variable de
+entorno, sin recompilar. Por defecto se usan las rutas del OpenAPI:
+
+| Variable | Ruta por defecto | Operación |
+|---|---|---|
+| `INSCRIPCIONES_ENDPOINT_REGISTRAR` | `/api/inscripciones/registrar` | Registrar (POST) |
+| `INSCRIPCIONES_ENDPOINT_OBTENER` | `/api/inscripciones/{id}` | Obtener por id (GET) |
+| `INSCRIPCIONES_ENDPOINT_STATS` | `/api/inscripciones/stats` | Estadísticas (GET) |
+| `INSCRIPCIONES_ENDPOINT_HEALTH` | `/api/health` | Estado (GET) |
+
+En la ruta de obtener, si el valor no trae el marcador `{id}`, el servicio
+le añade `/{id}` al final (por ejemplo, `/api/inscripciones` se convierte en
+`/api/inscripciones/{id}`).
+
+Ejemplo: integrar con una API que usa otras rutas:
+
+```bash
+INSCRIPCIONES_API_URL=http://172.24.36.4:8082 \
+INSCRIPCIONES_ENDPOINT_REGISTRAR=/api/v2/altas \
+INSCRIPCIONES_ENDPOINT_OBTENER=/api/v2/altas/{id} \
+INSCRIPCIONES_ENDPOINT_STATS=/api/v2/estadisticas \
+INSCRIPCIONES_ENDPOINT_HEALTH=/api/v2/estado \
+java -jar inscripciones-cliente-1.0.0.jar
+```
+
+En Windows (PowerShell):
+
+```powershell
+$env:INSCRIPCIONES_ENDPOINT_REGISTRAR="/api/v2/altas"; java -jar inscripciones-cliente-1.0.0.jar
+```
+
+También se pueden pasar como argumentos al arrancar
+(`--inscripciones.api.endpoints.registrar=/api/v2/altas`) o editarlas en
+`application.yml` (`inscripciones.api.endpoints.*`). Al arrancar, el
+servicio registra en el log las rutas que quedó usando.
+
+Las rutas propias de este servicio (`/api/inscripciones/...`, `/api/health`)
+no cambian: son las que llama la consola web. Lo configurable es a qué rutas
+de la API real se traduce cada operación.
+
 ## Ejecutar
 
 Requisitos: **JDK 17** o superior.

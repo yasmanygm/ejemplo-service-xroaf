@@ -11,11 +11,21 @@ spring:
 # URL por defecto de la API de inscripciones que consume este servicio.
 # Puede cambiarse con la variable de entorno INSCRIPCIONES_API_URL, y la
 # consola web puede sobrescribirla en cada petición (cabecera X-Target-Api).
+#
+# Cada ruta (endpoint) de la API también es configurable con su variable
+# INSCRIPCIONES_ENDPOINT_*, para integrar el servicio con una API cuyas
+# rutas difieran de las del OpenAPI sin recompilar. En la de obtener, si la
+# ruta no trae el marcador {id}, se le añade /{id} al final.
 inscripciones:
   api:
     base-url: ${INSCRIPCIONES_API_URL:http://172.24.36.4:8082}
     connect-timeout: 5s
     read-timeout: 15s
+    endpoints:
+      registrar: ${INSCRIPCIONES_ENDPOINT_REGISTRAR:/api/inscripciones/registrar}
+      obtener: ${INSCRIPCIONES_ENDPOINT_OBTENER:/api/inscripciones/{id}}
+      stats: ${INSCRIPCIONES_ENDPOINT_STATS:/api/inscripciones/stats}
+      health: ${INSCRIPCIONES_ENDPOINT_HEALTH:/api/health}
 
 logging:
   level:

@@ -21,6 +21,11 @@ import java.net.URI;
  * la configurada en {@code inscripciones.api.base-url}. Así se puede cambiar
  * de API (desarrollo, producción u otra instancia) sin reiniciar el servicio.
  *
+ * <p>Las rutas de cada operación también son configurables
+ * ({@code inscripciones.api.endpoints.*}, variables
+ * {@code INSCRIPCIONES_ENDPOINT_*}), con los valores del OpenAPI por defecto,
+ * para integrar el servicio con una API cuyas rutas difieran sin recompilar.
+ *
  * <p>Los errores HTTP de la API (4xx/5xx) se propagan tal cual para que la
  * consola muestre la respuesta real de la integración; los fallos de conexión
  * y las respuestas ilegibles se convierten en {@link ApiNoDisponibleException}
@@ -33,19 +38,34 @@ public class InscripcionApiClient {
 
     private final RestClient.Builder builder;
     private final ApiProperties properties;
+    private final String rutaRegistrar;
+    private final String rutaObtener;
+    private final String rutaStats;
+    private final String rutaHealth;
 
     public InscripcionApiClient(RestClient.Builder builder, ApiProperties properties) {
         this.builder = builder;
         this.properties = properties;
+        ApiProperties.Endpoints endpoints = properties.endpoints();
+        this.rutaRegistrar = endpoints.registrar();
+        this.rutaStats = endpoints.stats();
+        this.rutaHealth = endpoints.health();
+        // La consulta necesita el marcador {id}; si la ruta configurada no
+        // lo trae, se le añade al final (p. ej. /api/inscripciones -> /{id}).
+        this.rutaObtener = endpoints.obtener().contains("{id}")
+                ? endpoints.obtener()
+                : endpoints.obtener() + "/{id}";
+        log.info("Endpoints de la API: registrar={}, obtener={}, stats={}, health={}",
+                rutaRegistrar, rutaObtener, rutaStats, rutaHealth);
     }
 
-    /** POST /api/inscripciones/registrar — crea una inscripción (201). */
+    /** POST registrar — crea una inscripción (201). */
     public InscripcionResponse registrar(String target, InscripcionRequest request) {
         String base = resolverBase(target);
-        log.info("POST {}/api/inscripciones/registrar", base);
+        log.info("POST {}{}", base, rutaRegistrar);
         try {
             return cliente(base).post()
-                    .uri("/api/inscripciones/registrar")
+                    .uri(rutaRegistrar)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(request)
                     .retrieve()
@@ -55,13 +75,13 @@ public class InscripcionApiClient {
         }
     }
 
-    /** GET /api/inscripciones/{id} — obtiene una inscripción por su id. */
+    /** GET obtener — obtiene una inscripción por su id. */
     public InscripcionResponse obtener(String target, long id) {
         String base = resolverBase(target);
-        log.info("GET {}/api/inscripciones/{}", base, id);
+        log.info("GET {}{}", base, rutaObtener.replace("{id}", String.valueOf(id)));
         try {
             return cliente(base).get()
-                    .uri("/api/inscripciones/{id}", id)
+                    .uri(rutaObtener, id)
                     .retrieve()
                     .body(InscripcionResponse.class);
         } catch (ResourceAccessException | IllegalArgumentException e) {
@@ -69,13 +89,13 @@ public class InscripcionApiClient {
         }
     }
 
-    /** GET /api/inscripciones/stats — estadísticas (se devuelve el JSON tal cual). */
+    /** GET stats — estadísticas (se devuelve el JSON tal cual). */
     public Object stats(String target) {
         String base = resolverBase(target);
-        log.info("GET {}/api/inscripciones/stats", base);
+        log.info("GET {}{}", base, rutaStats);
         try {
             return cliente(base).get()
-                    .uri("/api/inscripciones/stats")
+                    .uri(rutaStats)
                     .retrieve()
                     .body(Object.class);
         } catch (ResourceAccessException | IllegalArgumentException e) {
@@ -83,13 +103,13 @@ public class InscripcionApiClient {
         }
     }
 
-    /** GET /api/health — estado de la API (se devuelve el JSON tal cual). */
+    /** GET health — estado de la API (se devuelve el JSON tal cual). */
     public Object health(String target) {
         String base = resolverBase(target);
-        log.info("GET {}/api/health", base);
+        log.info("GET {}{}", base, rutaHealth);
         try {
             return cliente(base).get()
-                    .uri("/api/health")
+                    .uri(rutaHealth)
                     .retrieve()
                     .body(Object.class);
         } catch (ResourceAccessException | IllegalArgumentException e) {
