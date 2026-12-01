@@ -83,6 +83,12 @@
   .config-row code { font-family: Consolas, "Courier New", monospace; word-break: break-all; }
   .url-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
   .url-row input[type="text"] { flex: 1 1 340px; font-family: Consolas, "Courier New", monospace; }
+  .xroad-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+  .xroad-row label { font-weight: 600; color: var(--muted); font-size: .9rem; }
+  .xroad-row input[type="text"] { flex: 0 1 280px; font-family: Consolas, "Courier New", monospace; }
+  .xroad-meta { display: flex; gap: 6px 14px; flex-wrap: wrap; margin: 0 0 10px; font-size: .82rem; color: var(--muted); }
+  .xroad-meta code { font-family: Consolas, "Courier New", monospace; word-break: break-all; }
+  .tls-warn { color: var(--warn); font-weight: 700; }
   input, select {
     width: 100%;
     padding: 9px 11px;
@@ -227,6 +233,11 @@
       <button class="btn-teal" id="btnHealth">Probar conexión</button>
       <button class="btn-ghost" id="btnResetUrl">Restablecer</button>
     </div>
+    <div class="xroad-row" id="xroadRow" hidden>
+      <label for="userIdInput">X-Road-UserId (operador)</label>
+      <input type="text" id="userIdInput" placeholder="CU85031234567" spellcheck="false" autocomplete="off">
+      <span class="hint" style="margin:0">Usuario que inicia la acción; vacío = el configurado en el servicio.</span>
+    </div>
     <p class="upstream"><span class="method get">GET</span><code id="urlHealth">…</code></p>
     <div class="config-box" id="configBox" hidden>
       <h3>Configuración efectiva del servicio (parámetros del comando java)</h3>
@@ -237,6 +248,9 @@
         <div class="config-row"><span class="op">Obtener</span><span class="method get">GET</span><code id="cfgObtener">—</code></div>
         <div class="config-row"><span class="op">Estadísticas</span><span class="method get">GET</span><code id="cfgStats">—</code></div>
         <div class="config-row"><span class="op">Estado</span><span class="method get">GET</span><code id="cfgHealth">—</code></div>
+        <div class="config-row"><span class="op">Modo</span><code id="cfgModo">—</code></div>
+        <div class="config-row" id="cfgXRoadClientRow" hidden><span class="op">X-Road-Client</span><code id="cfgXRoadClient">—</code></div>
+        <div class="config-row"><span class="op">TLS al destino</span><code id="cfgTls">—</code></div>
       </div>
       <p class="hint" style="margin:8px 0 0">Las rutas vienen de los parámetros <code>--inscripciones.api.endpoints.*</code> con que arrancó el servicio. La URL completa combina la URL base de arriba con cada ruta; si cambias la URL base, las URL se actualizan.</p>
     </div>
@@ -358,13 +372,14 @@
       <span class="spacer"></span>
       <button class="btn-ghost" id="btnCopy">Copiar JSON</button>
     </div>
+    <p class="xroad-meta" id="respXRoad" hidden></p>
     <div id="resultCard" hidden></div>
     <pre class="json" id="respJson">{}</pre>
   </section>
 </main>
 
 <footer>
-  Servicio cliente Spring Boot · la URL destino viaja en la cabecera <code>X-Target-Api</code>; sin ella se usa la configurada en el servicio (<code>--inscripciones.api.base-url</code>). Cada respuesta indica la URL real llamada en la cabecera <code>X-Upstream-Url</code>.
+  Servicio cliente Spring Boot · la URL destino viaja en la cabecera <code>X-Target-Api</code>; sin ella se usa la configurada en el servicio (<code>--inscripciones.api.base-url</code>). Cada respuesta indica la URL real llamada en la cabecera <code>X-Upstream-Url</code>. En modo X-Road, cada respuesta lleva además el <code>X-Road-Id</code> usado y las cabeceras que devolvió el Security Server.
 </footer>
 
 <script>
@@ -402,6 +417,21 @@
       $('cfgObtener').textContent = urlDe('obtener');
       $('cfgStats').textContent = urlDe('stats');
       $('cfgHealth').textContent = urlDe('health');
+      const xr = config.xRoad || {};
+      $('cfgModo').textContent = xr.enabled ? 'X-Road' : 'Directo';
+      $('cfgXRoadClientRow').hidden = !xr.enabled;
+      $('cfgXRoadClient').textContent = xr.client || '—';
+      $('xroadRow').hidden = !xr.enabled;
+      const tls = config.tls || {};
+      const tlsEl = $('cfgTls');
+      if (tls.autoAcceptCertificates) {
+        tlsEl.textContent = 'Autoaceptando certificados (inseguro, laboratorio)';
+        tlsEl.className = 'tls-warn';
+      } else {
+        tlsEl.className = '';
+        tlsEl.textContent = (tls.trustStoreConfigured ? 'Truststore ' + tls.trustStoreType : 'Por defecto (JVM)')
+          + (tls.keyStoreConfigured ? ' · certificado cliente mTLS ' + tls.keyStoreType : '');
+      }
     }
   }
   async function loadConfig() {
@@ -410,6 +440,9 @@
       if (!res.ok) return;
       config = await res.json();
       $('configBox').hidden = false;
+      if (config.xRoad && config.xRoad.userId && !$('userIdInput').value) {
+        $('userIdInput').value = config.xRoad.userId;
+      }
       refreshUrls();
     } catch (e) { /* sin configuración: las URL quedan en espera */ }
   }
@@ -459,12 +492,13 @@
     const t0 = performance.now();
     setLoading(true);
     try {
+      const headers = { 'X-Target-Api': target };
+      const userId = $('userIdInput').value.trim();
+      if (userId) headers['X-Road-UserId'] = userId;
+      if (body) headers['Content-Type'] = 'application/json';
       const res = await fetch(path, {
         method,
-        headers: Object.assign(
-          { 'X-Target-Api': target },
-          body ? { 'Content-Type': 'application/json' } : {}
-        ),
+        headers,
         body: body ? JSON.stringify(body) : undefined
       });
       const ms = Math.round(performance.now() - t0);
@@ -472,29 +506,56 @@
       let json = null;
       try { json = JSON.parse(text); } catch (e) { /* respuesta no JSON */ }
       const llamada = res.headers.get('X-Upstream-Url') || esperada || path;
-      renderResponse(method, llamada, res.status, ms, json, text);
+      const xroad = {
+        id: res.headers.get('X-Road-Id'),
+        service: res.headers.get('X-Road-Service'),
+        hash: res.headers.get('X-Road-Request-Hash'),
+        requestId: res.headers.get('X-Road-Request-Id'),
+        error: res.headers.get('X-Road-Error')
+      };
+      renderResponse(method, llamada, res.status, ms, json, text, xroad);
       return { status: res.status, json };
     } catch (err) {
       const ms = Math.round(performance.now() - t0);
       renderResponse(method, esperada || path, 0, ms,
-        { error: 'No se pudo contactar con el servicio cliente', detail: String(err) }, '');
+        { error: 'No se pudo contactar con el servicio cliente', detail: String(err) }, '', null);
       return { status: 0, json: null };
     } finally {
       setLoading(false);
     }
   }
 
-  function renderResponse(method, url, status, ms, json, rawText) {
+  function renderResponse(method, url, status, ms, json, rawText, xroad) {
     $('responseCard').hidden = false;
     $('respReq').textContent = method + ' ' + url;
     const chip = $('respStatus');
     chip.textContent = status === 0 ? 'SIN RESPUESTA' : 'HTTP ' + status;
     chip.className = 'chip ' + (status >= 200 && status < 300 ? 'ok' : status >= 400 && status < 500 ? 'warn' : 'err');
     $('respTime').textContent = ms + ' ms';
+    renderXRoadMeta(xroad);
     lastJsonText = json ? JSON.stringify(json, null, 2) : (rawText || '');
     $('respJson').innerHTML = json ? highlightJson(json) : escapeHtml(rawText || '(sin cuerpo)');
     renderResultCard(json);
     $('responseCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  // Cabeceras X-Road de la respuesta: id usado y lo que devolvió el SS.
+  function renderXRoadMeta(xroad) {
+    const el = $('respXRoad');
+    if (!xroad || (!xroad.id && !xroad.service && !xroad.hash && !xroad.requestId && !xroad.error)) {
+      el.hidden = true;
+      el.innerHTML = '';
+      return;
+    }
+    const partes = [];
+    if (xroad.id) partes.push('<span>X-Road-Id <code>' + escapeHtml(xroad.id) + '</code></span>');
+    if (xroad.service) partes.push('<span>X-Road-Service <code>' + escapeHtml(xroad.service) + '</code></span>');
+    if (xroad.hash) partes.push('<span>X-Road-Request-Hash <code title="' + escapeHtml(xroad.hash) + '">'
+      + escapeHtml(xroad.hash.slice(0, 24)) + '…</code></span>');
+    if (xroad.requestId) partes.push('<span>X-Road-Request-Id <code>' + escapeHtml(xroad.requestId) + '</code></span>');
+    if (xroad.error) partes.push('<span class="tls-warn">X-Road-Error <code>' + escapeHtml(xroad.error) + '</code></span>');
+    el.innerHTML = partes.join('');
+    el.hidden = false;
   }
 
   function renderResultCard(json) {

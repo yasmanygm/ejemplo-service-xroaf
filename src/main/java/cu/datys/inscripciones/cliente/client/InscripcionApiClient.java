@@ -9,13 +9,16 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.info.BuildProperties;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
 import java.net.URI;
 import java.time.Duration;
+import java.util.UUID;
 
 /**
  * Cliente HTTP de la API de inscripciones.
@@ -31,6 +34,13 @@ import java.time.Duration;
  * para integrar el servicio con una API cuyas rutas difieran sin recompilar.
  * La consola web muestra las URL reales que resultan de esa configuración.
  *
+ * <p>En modo X-Road ({@code --inscripciones.api.x-road.enabled=true}) cada
+ * llamada lleva las cabeceras del protocolo REST: {@code X-Road-Client}
+ * (el subsistema consumidor), {@code X-Road-Id} (UUID nuevo por petición) y
+ * {@code X-Road-UserId} si hay usuario (el de la petición manda; si no, el
+ * configurado). La respuesta conserva las cabeceras que pone el Security
+ * Server proveedor para que la consola las muestre.
+ *
  * <p>Los errores HTTP de la API (4xx/5xx) se propagan tal cual para que la
  * consola muestre la respuesta real de la integración; los fallos de conexión
  * y las respuestas ilegibles se convierten en {@link ApiNoDisponibleException}
@@ -41,9 +51,32 @@ public class InscripcionApiClient {
 
     private static final Logger log = LoggerFactory.getLogger(InscripcionApiClient.class);
 
+    /** Cabecera X-Road con el subsistema consumidor. */
+    public static final String XROAD_CLIENT_HEADER = "X-Road-Client";
+
+    /** Cabecera X-Road con el identificador único del mensaje. */
+    public static final String XROAD_ID_HEADER = "X-Road-Id";
+
+    /** Cabecera X-Road con el usuario que inició la acción. */
+    public static final String XROAD_USER_ID_HEADER = "X-Road-UserId";
+
+    /** Cabecera de respuesta X-Road con el servicio invocado. */
+    public static final String XROAD_SERVICE_HEADER = "X-Road-Service";
+
+    /** Cabecera de respuesta X-Road con el hash de la petición. */
+    public static final String XROAD_REQUEST_HASH_HEADER = "X-Road-Request-Hash";
+
+    /** Cabecera de respuesta X-Road con el id de la petición en el SS. */
+    public static final String XROAD_REQUEST_ID_HEADER = "X-Road-Request-Id";
+
+    /** Cabecera de respuesta X-Road que marca errores dentro de X-Road. */
+    public static final String XROAD_ERROR_HEADER = "X-Road-Error";
+
     private final RestClient.Builder builder;
     private final ApiProperties properties;
     private final String version;
+    private final boolean xRoadActivo;
+    private final String xRoadClient;
     private final String rutaRegistrar;
     private final String rutaObtener;
     private final String rutaStats;
@@ -55,6 +88,13 @@ public class InscripcionApiClient {
         this.properties = properties;
         this.version = resolverVersion(buildProperties);
         log.info("Versión del servicio: {}", version);
+        this.xRoadActivo = properties.xRoad().enabled();
+        this.xRoadClient = properties.xRoad().client();
+        if (xRoadActivo) {
+            log.info("Modo X-Road activo: {}={}", XROAD_CLIENT_HEADER, xRoadClient);
+        } else {
+            log.info("Modo directo (sin X-Road): las llamadas no llevan cabeceras X-Road");
+        }
         ApiProperties.Endpoints endpoints = properties.endpoints();
         this.rutaRegistrar = endpoints.registrar();
         this.rutaStats = endpoints.stats();
@@ -68,61 +108,116 @@ public class InscripcionApiClient {
                 rutaRegistrar, rutaObtener, rutaStats, rutaHealth);
     }
 
+    /** Nuevo X-Road-Id para una llamada, o null en modo directo. */
+    public String nuevoIdXRoad() {
+        return xRoadActivo ? UUID.randomUUID().toString() : null;
+    }
+
+    /**
+     * X-Road-UserId efectivo: el que trae la petición (la sesión del
+     * operador en GD) manda; si no viene, el configurado por defecto; si
+     * tampoco hay, null y la cabecera no se envía. En modo directo, null.
+     */
+    public String resolverUserId(String userIdEntrante) {
+        if (!xRoadActivo) {
+            return null;
+        }
+        if (userIdEntrante != null && !userIdEntrante.isBlank()) {
+            return userIdEntrante.trim();
+        }
+        String porDefecto = properties.xRoad().userId();
+        return porDefecto == null || porDefecto.isBlank() ? null : porDefecto;
+    }
+
     /** POST registrar — crea una inscripción (201). */
-    public InscripcionResponse registrar(String target, InscripcionRequest request) {
+    public RespuestaApi<InscripcionResponse> registrar(String target, String userId, String xRoadId,
+                                                       InscripcionRequest request) {
         String base = resolverBase(target);
-        log.info("POST {}{}", base, rutaRegistrar);
+        logLlamada("POST", base + rutaRegistrar, xRoadId);
         try {
-            return cliente(base).post()
+            ResponseEntity<InscripcionResponse> entidad = cliente(base).post()
                     .uri(rutaRegistrar)
+                    .headers(h -> aplicarCabecerasXRoad(h, userId, xRoadId))
                     .contentType(MediaType.APPLICATION_JSON)
+                    .accept(MediaType.APPLICATION_JSON)
                     .body(request)
                     .retrieve()
-                    .body(InscripcionResponse.class);
+                    .toEntity(InscripcionResponse.class);
+            return RespuestaApi.de(entidad);
         } catch (ResourceAccessException | IllegalArgumentException e) {
             throw noDisponible(base, e);
         }
     }
 
     /** GET obtener — obtiene una inscripción por su id. */
-    public InscripcionResponse obtener(String target, long id) {
+    public RespuestaApi<InscripcionResponse> obtener(String target, String userId, String xRoadId, long id) {
         String base = resolverBase(target);
-        log.info("GET {}{}", base, rutaObtener.replace("{id}", String.valueOf(id)));
+        logLlamada("GET", base + rutaObtener.replace("{id}", String.valueOf(id)), xRoadId);
         try {
-            return cliente(base).get()
+            ResponseEntity<InscripcionResponse> entidad = cliente(base).get()
                     .uri(rutaObtener, id)
+                    .headers(h -> aplicarCabecerasXRoad(h, userId, xRoadId))
+                    .accept(MediaType.APPLICATION_JSON)
                     .retrieve()
-                    .body(InscripcionResponse.class);
+                    .toEntity(InscripcionResponse.class);
+            return RespuestaApi.de(entidad);
         } catch (ResourceAccessException | IllegalArgumentException e) {
             throw noDisponible(base, e);
         }
     }
 
     /** GET stats — estadísticas (se devuelve el JSON tal cual). */
-    public Object stats(String target) {
+    public RespuestaApi<Object> stats(String target, String userId, String xRoadId) {
         String base = resolverBase(target);
-        log.info("GET {}{}", base, rutaStats);
+        logLlamada("GET", base + rutaStats, xRoadId);
         try {
-            return cliente(base).get()
+            ResponseEntity<Object> entidad = cliente(base).get()
                     .uri(rutaStats)
+                    .headers(h -> aplicarCabecerasXRoad(h, userId, xRoadId))
+                    .accept(MediaType.APPLICATION_JSON)
                     .retrieve()
-                    .body(Object.class);
+                    .toEntity(Object.class);
+            return RespuestaApi.de(entidad);
         } catch (ResourceAccessException | IllegalArgumentException e) {
             throw noDisponible(base, e);
         }
     }
 
     /** GET health — estado de la API (se devuelve el JSON tal cual). */
-    public Object health(String target) {
+    public RespuestaApi<Object> health(String target, String userId, String xRoadId) {
         String base = resolverBase(target);
-        log.info("GET {}{}", base, rutaHealth);
+        logLlamada("GET", base + rutaHealth, xRoadId);
         try {
-            return cliente(base).get()
+            ResponseEntity<Object> entidad = cliente(base).get()
                     .uri(rutaHealth)
+                    .headers(h -> aplicarCabecerasXRoad(h, userId, xRoadId))
+                    .accept(MediaType.APPLICATION_JSON)
                     .retrieve()
-                    .body(Object.class);
+                    .toEntity(Object.class);
+            return RespuestaApi.de(entidad);
         } catch (ResourceAccessException | IllegalArgumentException e) {
             throw noDisponible(base, e);
+        }
+    }
+
+    /** Cabeceras X-Road de la petición saliente (solo en modo X-Road). */
+    private void aplicarCabecerasXRoad(HttpHeaders headers, String userId, String xRoadId) {
+        if (!xRoadActivo) {
+            return;
+        }
+        headers.set(XROAD_CLIENT_HEADER, xRoadClient);
+        headers.set(XROAD_ID_HEADER, xRoadId != null ? xRoadId : UUID.randomUUID().toString());
+        String userIdEfectivo = resolverUserId(userId);
+        if (userIdEfectivo != null) {
+            headers.set(XROAD_USER_ID_HEADER, userIdEfectivo);
+        }
+    }
+
+    private void logLlamada(String metodo, String url, String xRoadId) {
+        if (xRoadActivo && xRoadId != null) {
+            log.info("{} {} [{}={}]", metodo, url, XROAD_ID_HEADER, xRoadId);
+        } else {
+            log.info("{} {}", metodo, url);
         }
     }
 
@@ -154,12 +249,18 @@ public class InscripcionApiClient {
      * parámetros del comando java.
      */
     public ConfiguracionRespuesta configuracion() {
+        ApiProperties.Tls tls = properties.tls();
         return new ConfiguracionRespuesta(
                 version,
                 properties.baseUrl(),
                 new ConfiguracionRespuesta.Endpoints(rutaRegistrar, rutaObtener, rutaStats, rutaHealth),
                 formato(properties.connectTimeout()),
-                formato(properties.readTimeout()));
+                formato(properties.readTimeout()),
+                new ConfiguracionRespuesta.XRoad(xRoadActivo, xRoadClient,
+                        properties.xRoad().userId()),
+                new ConfiguracionRespuesta.Tls(tls.autoAcceptCertificates(),
+                        tls.trustStore() != null, tls.trustStoreType(),
+                        tls.keyStore() != null, tls.keyStoreType()));
     }
 
     /** Versión del servicio en ejecución. */

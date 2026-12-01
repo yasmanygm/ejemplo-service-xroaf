@@ -36,6 +36,30 @@ inscripciones:
       obtener: /api/inscripciones/{id}
       stats: /api/inscripciones/stats
       health: /api/health
+    # Modo X-Road (1.2.0): con enabled=true las llamadas salen hacia el
+    # Security Server consumidor (la base-url pasa a ser la URL /r1/... del
+    # SS) con las cabeceras X-Road-Client, X-Road-Id (UUID por petición) y
+    # X-Road-UserId. El client es el subsistema consumidor
+    # (instancia/clase/código[/subsistema]) y es obligatorio si está activo.
+    # El user-id es el operador que inicia la acción (p. ej. CU85031234567);
+    # la petición puede traer el suyo en la cabecera X-Road-UserId y manda ese.
+    x-road:
+      enabled: false
+      client: ""
+      user-id: ""
+    # TLS hacia el destino. auto-accept-certificates=true acepta cualquier
+    # certificado del servidor sin validar (como curl -k): solo laboratorio.
+    # Es alternativa al truststore. El keystore es el certificado cliente
+    # (mTLS) que el servicio presenta; autoaceptar no lo sustituye.
+    # Las contraseñas nunca se muestran en la consola ni en /api/config.
+    tls:
+      auto-accept-certificates: false
+      trust-store: ""
+      trust-store-password: ""
+      trust-store-type: PKCS12
+      key-store: ""
+      key-store-password: ""
+      key-store-type: PKCS12
 
 logging:
   charset:

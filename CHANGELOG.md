@@ -6,6 +6,29 @@ consola web, en `GET /api/config`, en el log de arranque y en el manifiesto
 del JAR. Cada cambio funcional sube la versión menor y cada corrección la de
 parche.
 
+## 1.2.0 — 2026-12-01
+
+- **Modo X-Road**: con `--inscripciones.api.x-road.enabled=true` las llamadas
+  salen hacia el Security Server consumidor (la `base-url` pasa a ser la URL
+  `/r1/.../serviceCode` del SS) con las cabeceras del protocolo REST:
+  `X-Road-Client` (`--inscripciones.api.x-road.client`, obligatorio y
+  validado al arrancar), `X-Road-Id` (UUID nuevo por petición) y
+  `X-Road-UserId` (el de la petición manda; si no viene,
+  `--inscripciones.api.x-road.user-id`). Las respuestas llevan el
+  `X-Road-Id` usado y las cabeceras del SS proveedor (`X-Road-Service`,
+  `X-Road-Request-Hash`, `X-Road-Request-Id`, `X-Road-Error`), también en
+  los errores, y la consola las muestra junto a un campo editable para el
+  `X-Road-UserId` del operador.
+- **TLS configurable** (HttpClient del JDK): `--inscripciones.api.tls.auto-accept-certificates=true`
+  acepta el certificado del servidor sin validar (como `curl -k`, solo
+  laboratorio; aviso en el log y en la consola), alternativa al
+  `trust-store`/`trust-store-password`/`trust-store-type`; y
+  `key-store`/`key-store-password`/`key-store-type` para el certificado
+  cliente mTLS. Las contraseñas nunca se muestran en la consola ni en
+  `GET /api/config`, que ahora expone también `xRoad` y `tls` efectivos.
+- El modo directo queda igual que en la 1.1.0 (`x-road.enabled=false` por
+  defecto).
+
 ## 1.1.0 — 2026-12-01
 
 - **Versionado del JAR**: nombre con versión, `META-INF/build-info.properties`

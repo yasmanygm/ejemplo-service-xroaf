@@ -2,10 +2,12 @@ package cu.datys.inscripciones.cliente.error;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import cu.datys.inscripciones.cliente.client.InscripcionApiClient;
 import cu.datys.inscripciones.cliente.controller.InscripcionController;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -44,7 +46,7 @@ public class ApiExceptionHandler {
             body = error("La API respondió con un error", e.getStatusCode().value(),
                     e.getResponseBodyAsString());
         }
-        return conUrl(ResponseEntity.status(e.getStatusCode()), request)
+        return conCabeceras(ResponseEntity.status(e.getStatusCode()), request, e.getResponseHeaders())
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(body);
     }
@@ -57,7 +59,7 @@ public class ApiExceptionHandler {
         body.put("error", "No se pudo conectar con la API de inscripciones");
         body.put("target", e.getTarget());
         body.put("detail", e.getCause().getMessage());
-        return conUrl(ResponseEntity.status(HttpStatus.BAD_GATEWAY), request).body(body);
+        return conCabeceras(ResponseEntity.status(HttpStatus.BAD_GATEWAY), request, null).body(body);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
@@ -66,14 +68,36 @@ public class ApiExceptionHandler {
     }
 
     /**
-     * Añade la cabecera con la URL real de la API que se llamó, si el
-     * controlador la dejó como atributo de la petición.
+     * Añade las cabeceras de trazabilidad: la URL real llamada (atributo que
+     * dejó el controlador), las X-Road que devolvió el destino y el
+     * X-Road-Id usado (el de la respuesta si vino; si no, el generado).
      */
-    private ResponseEntity.BodyBuilder conUrl(ResponseEntity.BodyBuilder builder, HttpServletRequest request) {
+    private ResponseEntity.BodyBuilder conCabeceras(ResponseEntity.BodyBuilder builder,
+                                                    HttpServletRequest request, HttpHeaders deLaApi) {
         Object url = request.getAttribute(InscripcionController.UPSTREAM_URL_ATTRIBUTE);
-        return url instanceof String texto && !texto.isBlank()
-                ? builder.header(InscripcionController.UPSTREAM_HEADER, texto)
-                : builder;
+        if (url instanceof String texto && !texto.isBlank()) {
+            builder.header(InscripcionController.UPSTREAM_HEADER, texto);
+        }
+        String idFinal = null;
+        if (deLaApi != null) {
+            for (String nombre : InscripcionController.XROAD_RESPONSE_HEADERS) {
+                String valor = deLaApi.getFirst(nombre);
+                if (valor != null) {
+                    builder.header(nombre, valor);
+                }
+            }
+            idFinal = deLaApi.getFirst(InscripcionApiClient.XROAD_ID_HEADER);
+        }
+        if (idFinal == null) {
+            Object id = request.getAttribute(InscripcionController.XROAD_ID_ATTRIBUTE);
+            if (id instanceof String texto && !texto.isBlank()) {
+                idFinal = texto;
+            }
+        }
+        if (idFinal != null) {
+            builder.header(InscripcionApiClient.XROAD_ID_HEADER, idFinal);
+        }
+        return builder;
     }
 
     /** Devuelve el cuerpo como JSON si se puede interpretar; si no, null. */
