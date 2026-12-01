@@ -61,7 +61,35 @@ Para apuntar a otra API por defecto al arrancar:
 INSCRIPCIONES_API_URL=http://172.24.36.4:8082 java -jar inscripciones-cliente-1.0.0.jar
 ```
 
-El puerto del servicio se cambia con `SERVER_PORT` (por defecto `8080`).
+## Puerto configurable
+
+El servicio escucha en el puerto **8080** por defecto, y la consola web se
+sirve en ese mismo puerto. Se puede cambiar de tres formas (en este orden de
+prioridad):
+
+```bash
+# 1. Argumento al arrancar (manda sobre todo lo demás)
+java -jar inscripciones-cliente-1.0.0.jar --server.port=9090
+
+# 2. Variable de entorno SERVER_PORT
+SERVER_PORT=9090 java -jar inscripciones-cliente-1.0.0.jar
+```
+
+En Windows (PowerShell):
+
+```powershell
+$env:SERVER_PORT=9090; java -jar inscripciones-cliente-1.0.0.jar
+```
+
+```bat
+:: En cmd:
+set SERVER_PORT=9090 && java -jar inscripciones-cliente-1.0.0.jar
+```
+
+3. Editando `server.port` en `src/main/resources/application.yml`.
+
+Con el puerto cambiado, la consola se abre en `http://localhost:9090`
+(o el puerto elegido).
 
 ## Probar con curl
 

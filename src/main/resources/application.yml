@@ -1,5 +1,8 @@
 server:
-  port: 8080
+  # Puerto del servicio (la consola web se sirve en este mismo puerto).
+  # Configurable con la variable de entorno SERVER_PORT o con el
+  # argumento --server.port=9090 al arrancar. Por defecto, 8080.
+  port: ${SERVER_PORT:8080}
 
 spring:
   application:
