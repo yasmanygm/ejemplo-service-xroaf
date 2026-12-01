@@ -2,6 +2,8 @@ package cu.datys.inscripciones.cliente.error;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import cu.datys.inscripciones.cliente.controller.InscripcionController;
+import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -35,31 +37,43 @@ public class ApiExceptionHandler {
     }
 
     @ExceptionHandler(RestClientResponseException.class)
-    public ResponseEntity<Object> errorDeLaApi(RestClientResponseException e) {
+    public ResponseEntity<Object> errorDeLaApi(RestClientResponseException e, HttpServletRequest request) {
         log.warn("La API respondió {}: {}", e.getStatusCode(), e.getResponseBodyAsString());
         Object body = parseBody(e.getResponseBodyAsString());
         if (body == null) {
             body = error("La API respondió con un error", e.getStatusCode().value(),
                     e.getResponseBodyAsString());
         }
-        return ResponseEntity.status(e.getStatusCode())
+        return conUrl(ResponseEntity.status(e.getStatusCode()), request)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(body);
     }
 
     @ExceptionHandler(ApiNoDisponibleException.class)
-    public ResponseEntity<Map<String, Object>> apiNoDisponible(ApiNoDisponibleException e) {
+    public ResponseEntity<Map<String, Object>> apiNoDisponible(ApiNoDisponibleException e,
+                                                               HttpServletRequest request) {
         log.warn("API no disponible en {}: {}", e.getTarget(), e.getCause().getMessage());
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("error", "No se pudo conectar con la API de inscripciones");
         body.put("target", e.getTarget());
         body.put("detail", e.getCause().getMessage());
-        return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(body);
+        return conUrl(ResponseEntity.status(HttpStatus.BAD_GATEWAY), request).body(body);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, Object>> peticionInvalida(IllegalArgumentException e) {
         return ResponseEntity.badRequest().body(error(e.getMessage(), 400, null));
+    }
+
+    /**
+     * Añade la cabecera con la URL real de la API que se llamó, si el
+     * controlador la dejó como atributo de la petición.
+     */
+    private ResponseEntity.BodyBuilder conUrl(ResponseEntity.BodyBuilder builder, HttpServletRequest request) {
+        Object url = request.getAttribute(InscripcionController.UPSTREAM_URL_ATTRIBUTE);
+        return url instanceof String texto && !texto.isBlank()
+                ? builder.header(InscripcionController.UPSTREAM_HEADER, texto)
+                : builder;
     }
 
     /** Devuelve el cuerpo como JSON si se puede interpretar; si no, null. */

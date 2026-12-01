@@ -18,14 +18,25 @@ de la API real:
 | GET | `/api/inscripciones/{id}` | Obtiene una inscripción por su ID |
 | GET | `/api/inscripciones/stats` | Estadísticas de la API |
 | GET | `/api/health` | Estado de la API |
+| GET | `/api/config` | Configuración efectiva (URL base y rutas según los parámetros) |
+
+Cada respuesta de las operaciones lleva la cabecera `X-Upstream-Url` con la
+URL real de la API que se llamó (URL base + ruta configurada), también en
+los errores propagados y en el 502.
 
 La consola web está en la raíz (`/`) e incluye:
 
 - Campo con la **URL de la API** (parámetro) y botón **Probar conexión**.
+- Panel de **configuración efectiva**: la URL base por defecto y la URL
+  completa de cada operación según los parámetros con que arrancó el
+  servicio (`--inscripciones.api.endpoints.*`). Cada operación muestra la
+  URL real que se llamará (no la ruta interna `/api/...` de este servicio),
+  y se actualiza al cambiar la URL base o el ID de la consulta.
 - Formulario de registro con los datos del **padre**, la **madre** y el
   **nacido**, botón de datos de ejemplo y vista previa del JSON que se enviará.
 - Consulta por ID y estadísticas.
-- Visor de la respuesta: estado HTTP, tiempo y JSON con formato.
+- Visor de la respuesta: URL real llamada (cabecera `X-Upstream-Url`),
+  estado HTTP, tiempo y JSON con formato.
 
 ## A qué API se conecta
 

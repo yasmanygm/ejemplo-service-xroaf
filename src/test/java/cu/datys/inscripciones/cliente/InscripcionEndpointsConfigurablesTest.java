@@ -18,15 +18,17 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Los endpoints de la API integrada son configurables: con las propiedades
- * inscripciones.api.endpoints.* (variables INSCRIPCIONES_ENDPOINT_*) el
- * servicio llama a las rutas configuradas en vez de las del OpenAPI.
- * La ruta de obtener se configura sin {id} a propósito, para verificar que
- * el servicio le añade /{id}.
+ * Los endpoints de la API integrada son configurables: con los parámetros
+ * --inscripciones.api.endpoints.* del comando java el servicio llama a las
+ * rutas configuradas en vez de las del OpenAPI. La ruta de obtener se
+ * configura sin {id} a propósito, para verificar que el servicio le añade
+ * /{id}. La configuración efectiva se expone en /api/config y cada respuesta
+ * lleva la URL real llamada en la cabecera X-Upstream-Url.
  */
 @SpringBootTest(properties = {
         "inscripciones.api.endpoints.registrar=/api/v2/altas",
@@ -112,8 +114,19 @@ class InscripcionEndpointsConfigurablesTest {
 
         mockMvc.perform(get("/api/health").header("X-Target-Api", API))
                 .andExpect(status().isOk())
+                .andExpect(header().string("X-Upstream-Url", API + "/api/v2/estado"))
                 .andExpect(jsonPath("$.status").value("UP"));
 
         server.verify();
+    }
+
+    @Test
+    void configReflejaLasRutasConfiguradas() throws Exception {
+        mockMvc.perform(get("/api/config"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.endpoints.registrar").value("/api/v2/altas"))
+                .andExpect(jsonPath("$.endpoints.obtener").value("/api/v2/altas/{id}"))
+                .andExpect(jsonPath("$.endpoints.stats").value("/api/v2/estadisticas"))
+                .andExpect(jsonPath("$.endpoints.health").value("/api/v2/estado"));
     }
 }

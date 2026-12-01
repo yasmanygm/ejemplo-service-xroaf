@@ -1,6 +1,7 @@
 package cu.datys.inscripciones.cliente.controller;
 
 import cu.datys.inscripciones.cliente.client.InscripcionApiClient;
+import cu.datys.inscripciones.cliente.dto.ConfiguracionRespuesta;
 import cu.datys.inscripciones.cliente.dto.InscripcionResponse;
 import cu.datys.inscripciones.cliente.error.ApiNoDisponibleException;
 import org.junit.jupiter.api.Test;
@@ -22,6 +23,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -58,12 +60,16 @@ class InscripcionControllerTest {
 
     @Test
     void obtenerDevuelveLaInscripcion() throws Exception {
+        when(client.urlObtener(any(), eq(7L)))
+                .thenReturn("http://api.test:8082/api/v2/altas/7");
         when(client.obtener(any(), eq(7L)))
                 .thenReturn(new InscripcionResponse(7L, "26120112345", 3, 9,
                         "Plaza de la Revolución", "REGISTRADA", "NOTIFICADA"));
 
         mockMvc.perform(get("/api/inscripciones/7"))
                 .andExpect(status().isOk())
+                .andExpect(header().string(InscripcionController.UPSTREAM_HEADER,
+                        "http://api.test:8082/api/v2/altas/7"))
                 .andExpect(jsonPath("$.id").value(7))
                 .andExpect(jsonPath("$.tomo").value(3));
     }
@@ -71,23 +77,48 @@ class InscripcionControllerTest {
     @Test
     void elErrorDeLaApiSePropagaConSuEstadoYCuerpo() throws Exception {
         byte[] body = "{\"error\":\"Inscripción no encontrada\"}".getBytes(StandardCharsets.UTF_8);
+        when(client.urlObtener(any(), eq(99L)))
+                .thenReturn("http://api.test:8082/api/v2/altas/99");
         when(client.obtener(any(), eq(99L)))
                 .thenThrow(new RestClientResponseException("404 Not Found", HttpStatus.NOT_FOUND,
                         "Not Found", HttpHeaders.EMPTY, body, StandardCharsets.UTF_8));
 
         mockMvc.perform(get("/api/inscripciones/99"))
                 .andExpect(status().isNotFound())
+                .andExpect(header().string(InscripcionController.UPSTREAM_HEADER,
+                        "http://api.test:8082/api/v2/altas/99"))
                 .andExpect(jsonPath("$.error").value("Inscripción no encontrada"));
     }
 
     @Test
     void apiInalcanzableDevuelve502() throws Exception {
+        when(client.urlHealth(any()))
+                .thenReturn("http://api.test:8082/api/v2/estado");
         when(client.health(any()))
                 .thenThrow(new ApiNoDisponibleException("http://api.test:8082",
                         new ConnectException("Connection refused")));
 
         mockMvc.perform(get("/api/health"))
                 .andExpect(status().isBadGateway())
+                .andExpect(header().string(InscripcionController.UPSTREAM_HEADER,
+                        "http://api.test:8082/api/v2/estado"))
                 .andExpect(jsonPath("$.target").value("http://api.test:8082"));
+    }
+
+    @Test
+    void configDevuelveLaConfiguracionEfectiva() throws Exception {
+        when(client.configuracion()).thenReturn(new ConfiguracionRespuesta(
+                "http://api.test:8082",
+                new ConfiguracionRespuesta.Endpoints("/api/v2/altas", "/api/v2/altas/{id}",
+                        "/api/v2/estadisticas", "/api/v2/estado"),
+                "5s", "15s"));
+
+        mockMvc.perform(get("/api/config"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.baseUrl").value("http://api.test:8082"))
+                .andExpect(jsonPath("$.endpoints.registrar").value("/api/v2/altas"))
+                .andExpect(jsonPath("$.endpoints.obtener").value("/api/v2/altas/{id}"))
+                .andExpect(jsonPath("$.endpoints.health").value("/api/v2/estado"))
+                .andExpect(jsonPath("$.connectTimeout").value("5s"));
     }
 }

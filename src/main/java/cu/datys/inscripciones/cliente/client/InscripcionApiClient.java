@@ -1,6 +1,7 @@
 package cu.datys.inscripciones.cliente.client;
 
 import cu.datys.inscripciones.cliente.config.ApiProperties;
+import cu.datys.inscripciones.cliente.dto.ConfiguracionRespuesta;
 import cu.datys.inscripciones.cliente.dto.InscripcionRequest;
 import cu.datys.inscripciones.cliente.dto.InscripcionResponse;
 import cu.datys.inscripciones.cliente.error.ApiNoDisponibleException;
@@ -12,6 +13,7 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
 import java.net.URI;
+import java.time.Duration;
 
 /**
  * Cliente HTTP de la API de inscripciones.
@@ -22,9 +24,10 @@ import java.net.URI;
  * de API (desarrollo, producción u otra instancia) sin reiniciar el servicio.
  *
  * <p>Las rutas de cada operación también son configurables
- * ({@code inscripciones.api.endpoints.*}, variables
- * {@code INSCRIPCIONES_ENDPOINT_*}), con los valores del OpenAPI por defecto,
+ * ({@code --inscripciones.api.endpoints.*} en el comando java, sobre los
+ * valores por defecto de {@code application.yml}, que son los del OpenAPI),
  * para integrar el servicio con una API cuyas rutas difieran sin recompilar.
+ * La consola web muestra las URL reales que resultan de esa configuración.
  *
  * <p>Los errores HTTP de la API (4xx/5xx) se propagan tal cual para que la
  * consola muestre la respuesta real de la integración; los fallos de conexión
@@ -115,6 +118,47 @@ public class InscripcionApiClient {
         } catch (ResourceAccessException | IllegalArgumentException e) {
             throw noDisponible(base, e);
         }
+    }
+
+    // ---------- URL reales y configuración efectiva (para la consola) ----------
+
+    /** URL completa que se llamará para registrar. */
+    public String urlRegistrar(String target) {
+        return resolverBase(target) + rutaRegistrar;
+    }
+
+    /** URL completa que se llamará para obtener la inscripción indicada. */
+    public String urlObtener(String target, long id) {
+        return resolverBase(target) + rutaObtener.replace("{id}", String.valueOf(id));
+    }
+
+    /** URL completa que se llamará para las estadísticas. */
+    public String urlStats(String target) {
+        return resolverBase(target) + rutaStats;
+    }
+
+    /** URL completa que se llamará para el estado de la API. */
+    public String urlHealth(String target) {
+        return resolverBase(target) + rutaHealth;
+    }
+
+    /**
+     * Configuración efectiva: URL base por defecto, rutas resueltas de cada
+     * operación y tiempos de espera, tal como quedaron tras aplicar los
+     * parámetros del comando java.
+     */
+    public ConfiguracionRespuesta configuracion() {
+        return new ConfiguracionRespuesta(
+                properties.baseUrl(),
+                new ConfiguracionRespuesta.Endpoints(rutaRegistrar, rutaObtener, rutaStats, rutaHealth),
+                formato(properties.connectTimeout()),
+                formato(properties.readTimeout()));
+    }
+
+    /** Duración legible: 5s, 500ms… */
+    private static String formato(Duration duracion) {
+        long millis = duracion.toMillis();
+        return millis % 1000 == 0 ? (millis / 1000) + "s" : millis + "ms";
     }
 
     private RestClient cliente(String base) {

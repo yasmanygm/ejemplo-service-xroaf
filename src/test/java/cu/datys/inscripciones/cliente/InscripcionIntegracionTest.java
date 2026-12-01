@@ -23,6 +23,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -91,6 +92,7 @@ class InscripcionIntegracionTest {
                                            "asistidoPor":"Dra. Ana Martínez","direccion":"Calle 23 #456"}}
                                 """))
                 .andExpect(status().isCreated())
+                .andExpect(header().string("X-Upstream-Url", API + "/api/inscripciones/registrar"))
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.ciNacido").value("26120100001"))
                 .andExpect(jsonPath("$.estado").value("REGISTRADA"));
@@ -125,6 +127,7 @@ class InscripcionIntegracionTest {
 
         mockMvc.perform(get("/api/inscripciones/999999").header("X-Target-Api", API))
                 .andExpect(status().isNotFound())
+                .andExpect(header().string("X-Upstream-Url", API + "/api/inscripciones/999999"))
                 .andExpect(jsonPath("$.error").value("Inscripción no encontrada"));
 
         server.verify();
@@ -164,6 +167,7 @@ class InscripcionIntegracionTest {
 
         mockMvc.perform(get("/api/health").header("X-Target-Api", API))
                 .andExpect(status().isBadGateway())
+                .andExpect(header().string("X-Upstream-Url", API + "/api/health"))
                 .andExpect(jsonPath("$.target").value(API));
 
         server.verify();
@@ -177,14 +181,34 @@ class InscripcionIntegracionTest {
     }
 
     @Test
+    void configExponeLosValoresPorDefecto() throws Exception {
+        mockMvc.perform(get("/api/config"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.baseUrl").value("http://172.24.36.4:8082"))
+                .andExpect(jsonPath("$.endpoints.registrar").value("/api/inscripciones/registrar"))
+                .andExpect(jsonPath("$.endpoints.obtener").value("/api/inscripciones/{id}"))
+                .andExpect(jsonPath("$.endpoints.stats").value("/api/inscripciones/stats"))
+                .andExpect(jsonPath("$.endpoints.health").value("/api/health"))
+                .andExpect(jsonPath("$.connectTimeout").value("5s"))
+                .andExpect(jsonPath("$.readTimeout").value("15s"));
+    }
+
+    @Test
     void laRaizSirveLaConsolaWeb() throws Exception {
         // La raíz responde (página de bienvenida) y el HTML de la consola
-        // se sirve como recurso estático con su lógica de X-Target-Api.
+        // se sirve como recurso estático con su lógica de X-Target-Api y el
+        // panel de configuración efectiva con las URL reales.
         mockMvc.perform(get("/"))
                 .andExpect(status().isOk());
         mockMvc.perform(get("/index.html"))
                 .andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
-                        .content().string(containsString("X-Target-Api")));
+                        .content().string(containsString("X-Target-Api")))
+                // Subcadenas ASCII: MockMvc decodifica el recurso estático sin
+                // el charset del <meta>, así que no se aserta sobre texto acentuado.
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .content().string(containsString("configBox")))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .content().string(containsString("X-Upstream-Url")));
     }
 }

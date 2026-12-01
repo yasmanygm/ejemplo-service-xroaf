@@ -70,6 +70,17 @@
   }
   .card h2 { margin: 0 0 6px; font-size: 1.05rem; }
   .hint { color: var(--muted); font-size: .88rem; margin: 0 0 12px; }
+  .upstream { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 10px 0 0; font-size: .85rem; }
+  .upstream code { font-family: Consolas, "Courier New", monospace; word-break: break-all; }
+  .method { font-weight: 700; font-size: .72rem; letter-spacing: .04em; padding: 2px 7px; border-radius: 6px; color: #fff; }
+  .method.get { background: var(--teal); }
+  .method.post { background: var(--accent); }
+  .config-box { margin-top: 14px; border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; background: #f8fafc; }
+  .config-box h3 { margin: 0 0 8px; font-size: .92rem; }
+  .config-list { display: grid; gap: 6px; font-size: .85rem; }
+  .config-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .config-row .op { font-weight: 600; color: var(--muted); min-width: 150px; }
+  .config-row code { font-family: Consolas, "Courier New", monospace; word-break: break-all; }
   .url-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
   .url-row input[type="text"] { flex: 1 1 340px; font-family: Consolas, "Courier New", monospace; }
   input, select {
@@ -216,6 +227,18 @@
       <button class="btn-teal" id="btnHealth">Probar conexión</button>
       <button class="btn-ghost" id="btnResetUrl">Restablecer</button>
     </div>
+    <p class="upstream"><span class="method get">GET</span><code id="urlHealth">…</code></p>
+    <div class="config-box" id="configBox" hidden>
+      <h3>Configuración efectiva del servicio (parámetros del comando java)</h3>
+      <div class="config-list">
+        <div class="config-row"><span class="op">URL base por defecto</span><code id="cfgBase">—</code></div>
+        <div class="config-row"><span class="op">Registrar</span><span class="method post">POST</span><code id="cfgRegistrar">—</code></div>
+        <div class="config-row"><span class="op">Obtener</span><span class="method get">GET</span><code id="cfgObtener">—</code></div>
+        <div class="config-row"><span class="op">Estadísticas</span><span class="method get">GET</span><code id="cfgStats">—</code></div>
+        <div class="config-row"><span class="op">Estado</span><span class="method get">GET</span><code id="cfgHealth">—</code></div>
+      </div>
+      <p class="hint" style="margin:8px 0 0">Las rutas vienen de los parámetros <code>--inscripciones.api.endpoints.*</code> con que arrancó el servicio. La URL completa combina la URL base de arriba con cada ruta; si cambias la URL base, las URL se actualizan.</p>
+    </div>
   </section>
 
   <section class="card">
@@ -302,6 +325,8 @@
           <button type="button" class="btn-ghost" id="btnLimpiar">Limpiar</button>
         </div>
 
+        <p class="upstream"><span class="method post">POST</span><code id="urlRegistrar">…</code></p>
+
         <details class="payload">
           <summary>JSON que se enviará a la API</summary>
           <pre class="json" id="payloadPreview">{}</pre>
@@ -314,11 +339,12 @@
         <label>ID de la inscripción <input id="consultaId" type="number" min="1" placeholder="1"></label>
         <button class="btn-primary" id="btnConsultar">Consultar</button>
       </div>
-      <p class="hint" style="margin-top:10px">Consulta <code>GET /api/inscripciones/{id}</code> en la API destino.</p>
+      <p class="upstream"><span class="method get">GET</span><code id="urlObtener">…</code></p>
     </div>
 
     <div class="panel" id="panel-stats">
       <button class="btn-primary" id="btnStats">Obtener estadísticas</button>
+      <p class="upstream"><span class="method get">GET</span><code id="urlStats">…</code></p>
       <div class="tiles" id="statsTiles"></div>
     </div>
   </section>
@@ -337,7 +363,7 @@
 </main>
 
 <footer>
-  Servicio cliente Spring Boot · la URL destino viaja en la cabecera <code>X-Target-Api</code>; sin ella se usa la configurada en el servicio (<code>INSCRIPCIONES_API_URL</code>).
+  Servicio cliente Spring Boot · la URL destino viaja en la cabecera <code>X-Target-Api</code>; sin ella se usa la configurada en el servicio (<code>--inscripciones.api.base-url</code>). Cada respuesta indica la URL real llamada en la cabecera <code>X-Upstream-Url</code>.
 </footer>
 
 <script>
@@ -345,6 +371,45 @@
   const DEFAULT_URL = 'http://172.24.36.4:8082';
   const STORAGE_KEY = 'inscripciones.apiUrl';
   let lastJsonText = '';
+  let config = null;
+
+  // ---------- Configuración efectiva y URL reales de la API ----------
+  // La configuración (URL base por defecto y rutas de cada operación) la
+  // define el servicio con los parámetros del comando java; la consola la
+  // pide a /api/config y muestra las URL completas que se van a llamar.
+  function baseActual() {
+    const v = $('apiUrl').value.trim().replace(/\/+$/, '');
+    return v || (config ? config.baseUrl : DEFAULT_URL);
+  }
+  function urlDe(op, id) {
+    if (!config) return null;
+    let ruta = config.endpoints[op];
+    if (op === 'obtener') ruta = ruta.replace('{id}', id ? encodeURIComponent(id) : '{id}');
+    return baseActual() + ruta;
+  }
+  function refreshUrls() {
+    const id = $('consultaId').value.trim();
+    $('urlHealth').textContent = urlDe('health') || '…';
+    $('urlRegistrar').textContent = urlDe('registrar') || '…';
+    $('urlObtener').textContent = urlDe('obtener', id) || '…';
+    $('urlStats').textContent = urlDe('stats') || '…';
+    if (config) {
+      $('cfgBase').textContent = config.baseUrl;
+      $('cfgRegistrar').textContent = urlDe('registrar');
+      $('cfgObtener').textContent = urlDe('obtener');
+      $('cfgStats').textContent = urlDe('stats');
+      $('cfgHealth').textContent = urlDe('health');
+    }
+  }
+  async function loadConfig() {
+    try {
+      const res = await fetch('/api/config');
+      if (!res.ok) return;
+      config = await res.json();
+      $('configBox').hidden = false;
+      refreshUrls();
+    } catch (e) { /* sin configuración: las URL quedan en espera */ }
+  }
 
   // ---------- URL del servicio (parámetro) ----------
   function loadUrl() {
@@ -361,10 +426,12 @@
     $('statusText').textContent = text;
   }
   $('apiUrl').addEventListener('change', () => { saveUrl(); setStatus('', 'API: sin probar'); });
+  $('apiUrl').addEventListener('input', refreshUrls);
   $('btnResetUrl').addEventListener('click', () => {
-    $('apiUrl').value = DEFAULT_URL;
+    $('apiUrl').value = config ? config.baseUrl : DEFAULT_URL;
     saveUrl();
     setStatus('', 'API: sin probar');
+    refreshUrls();
   });
 
   // ---------- Pestañas ----------
@@ -380,9 +447,12 @@
     ['btnHealth', 'btnRegistrar', 'btnConsultar', 'btnStats'].forEach((id) => { $(id).disabled = loading; });
   }
 
-  async function callApi(method, path, body) {
+  async function callApi(method, path, body, op, id) {
     const target = $('apiUrl').value.trim();
     saveUrl();
+    // URL real de la API que se va a llamar (base + ruta de los parámetros).
+    // La respuesta trae la URL efectivamente llamada en X-Upstream-Url.
+    const esperada = urlDe(op, id);
     const t0 = performance.now();
     setLoading(true);
     try {
@@ -398,11 +468,12 @@
       const text = await res.text();
       let json = null;
       try { json = JSON.parse(text); } catch (e) { /* respuesta no JSON */ }
-      renderResponse(method, path, res.status, ms, json, text);
+      const llamada = res.headers.get('X-Upstream-Url') || esperada || path;
+      renderResponse(method, llamada, res.status, ms, json, text);
       return { status: res.status, json };
     } catch (err) {
       const ms = Math.round(performance.now() - t0);
-      renderResponse(method, path, 0, ms,
+      renderResponse(method, esperada || path, 0, ms,
         { error: 'No se pudo contactar con el servicio cliente', detail: String(err) }, '');
       return { status: 0, json: null };
     } finally {
@@ -410,9 +481,9 @@
     }
   }
 
-  function renderResponse(method, path, status, ms, json, rawText) {
+  function renderResponse(method, url, status, ms, json, rawText) {
     $('responseCard').hidden = false;
-    $('respReq').textContent = method + ' ' + path;
+    $('respReq').textContent = method + ' ' + url;
     const chip = $('respStatus');
     chip.textContent = status === 0 ? 'SIN RESPUESTA' : 'HTTP ' + status;
     chip.className = 'chip ' + (status >= 200 && status < 300 ? 'ok' : status >= 400 && status < 500 ? 'warn' : 'err');
@@ -458,7 +529,7 @@
   // ---------- Health ----------
   $('btnHealth').addEventListener('click', async () => {
     setStatus('', 'API: probando…');
-    const r = await callApi('GET', '/api/health');
+    const r = await callApi('GET', '/api/health', null, 'health');
     if (r.status >= 200 && r.status < 300) setStatus('ok', 'API: operativa');
     else setStatus('err', 'API: sin respuesta');
   });
@@ -514,7 +585,7 @@
 
   $('formRegistro').addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    const r = await callApi('POST', '/api/inscripciones/registrar', buildRequest());
+    const r = await callApi('POST', '/api/inscripciones/registrar', buildRequest(), 'registrar');
     if (r.status === 201 && r.json && r.json.id != null) {
       $('consultaId').value = r.json.id;
     }
@@ -550,15 +621,16 @@
   $('btnConsultar').addEventListener('click', async () => {
     const id = $('consultaId').value.trim();
     if (!id) { $('consultaId').focus(); return; }
-    await callApi('GET', '/api/inscripciones/' + encodeURIComponent(id));
+    await callApi('GET', '/api/inscripciones/' + encodeURIComponent(id), null, 'obtener', id);
   });
+  $('consultaId').addEventListener('input', refreshUrls);
   $('consultaId').addEventListener('keydown', (ev) => {
     if (ev.key === 'Enter') $('btnConsultar').click();
   });
 
   // ---------- Estadísticas ----------
   $('btnStats').addEventListener('click', async () => {
-    const r = await callApi('GET', '/api/inscripciones/stats');
+    const r = await callApi('GET', '/api/inscripciones/stats', null, 'stats');
     renderStats(r.json);
   });
 
@@ -605,6 +677,7 @@
   }
 
   loadUrl();
+  loadConfig();
   refreshPreview();
 </script>
 </body>
